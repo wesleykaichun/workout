@@ -598,6 +598,104 @@
         </div>
     </div>
 
+    <!-- 自訂編輯歷史紀錄 Modal -->
+    <div id="edit-workout-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm px-4 py-6">
+        <div class="glass-card rounded-3xl p-5 max-w-md w-full max-h-[88vh] overflow-y-auto space-y-4 border border-white/10">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-white">修改運動紀錄</h3>
+                    <p class="text-xs text-slate-400 mt-0.5">可直接修正日期、使用者、重量或次數</p>
+                </div>
+                <button type="button" onclick="closeEditWorkoutModal()" aria-label="關閉視窗" class="w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 text-slate-300 flex items-center justify-center text-base transition-colors">×</button>
+            </div>
+
+            <!-- 日期與使用者 -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label for="edit-date" class="block text-xs font-medium text-slate-400 mb-1">日期</label>
+                    <input id="edit-date" type="date" class="w-full px-3 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-xs font-semibold focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label for="edit-user" class="block text-xs font-medium text-slate-400 mb-1">使用者</label>
+                    <select id="edit-user" class="w-full px-3 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-xs font-semibold focus:outline-none focus:border-emerald-500">
+                        <!-- 由 JS 動態填入 -->
+                    </select>
+                </div>
+            </div>
+
+            <!-- 類型切換 -->
+            <div class="p-1 rounded-xl bg-zinc-900 border border-white/10 grid grid-cols-2 gap-1">
+                <button type="button" id="edit-mode-strength-btn" onclick="setEditMode('strength')" class="py-2 rounded-lg text-xs font-bold transition-all bg-emerald-500 text-black">
+                    🏋️ 重訓肌力
+                </button>
+                <button type="button" id="edit-mode-cardio-btn" onclick="setEditMode('cardio')" class="py-2 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white">
+                    🏃 有氧運動
+                </button>
+            </div>
+
+            <!-- 動作名稱 -->
+            <div>
+                <label for="edit-name" class="block text-xs font-medium text-slate-400 mb-1">運動項目 / 動作名稱</label>
+                <input id="edit-name" type="text" placeholder="輸入動作名稱" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-sm font-semibold focus:outline-none focus:border-emerald-500">
+            </div>
+
+            <!-- 重訓編輯欄位 -->
+            <div id="edit-strength-fields" class="space-y-3">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="edit-weight" class="block text-xs font-medium text-slate-400 mb-1">重量</label>
+                        <input id="edit-weight" type="number" step="0.5" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-sm font-bold tabular-nums focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">單位</label>
+                        <div class="p-1 rounded-xl bg-zinc-900 border border-white/10 grid grid-cols-2 gap-1 h-[42px]">
+                            <button type="button" id="edit-unit-kg-btn" onclick="setEditWeightUnit('kg')" class="rounded-lg text-xs font-bold transition-all bg-emerald-500 text-black">kg</button>
+                            <button type="button" id="edit-unit-lb-btn" onclick="setEditWeightUnit('lb')" class="rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white">lb</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="edit-reps" class="block text-xs font-medium text-slate-400 mb-1">次數 (reps)</label>
+                        <input id="edit-reps" type="number" min="1" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-sm font-bold tabular-nums focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label for="edit-sets" class="block text-xs font-medium text-slate-400 mb-1">組數 (sets)</label>
+                        <input id="edit-sets" type="number" min="1" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-sm font-bold tabular-nums focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 有氧編輯欄位 -->
+            <div id="edit-cardio-fields" class="hidden grid grid-cols-2 gap-2.5">
+                <div>
+                    <label for="edit-duration" class="block text-xs font-medium text-slate-400 mb-1">時間 (分鐘)</label>
+                    <input id="edit-duration" type="number" min="1" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-sm font-bold tabular-nums focus:outline-none focus:border-sky-500">
+                </div>
+                <div>
+                    <label for="edit-distance" class="block text-xs font-medium text-slate-400 mb-1">距離 (km)</label>
+                    <input id="edit-distance" type="number" step="0.1" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-sm font-bold tabular-nums focus:outline-none focus:border-sky-500">
+                </div>
+            </div>
+
+            <!-- 備註 -->
+            <div>
+                <label for="edit-note" class="block text-xs font-medium text-slate-400 mb-1">備註 (選填)</label>
+                <input id="edit-note" type="text" placeholder="輸入備註" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500">
+            </div>
+
+            <!-- 操作按鈕 -->
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
+                <button type="button" onclick="closeEditWorkoutModal()" class="py-3 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-slate-200 transition-colors">
+                    取消
+                </button>
+                <button type="button" onclick="saveEditedWorkout()" class="py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-sm font-bold text-black transition-all">
+                    儲存修改
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // ==================== 常數與狀態管理 ====================
         const STORAGE_KEY = 'my_workout_logs_v1';
@@ -632,6 +730,11 @@
         let trendSelectedExercise = ''; // 目前折線圖選取的重訓動作
         let trendPointsCache = [];     // 暫存折線圖節點供點擊查詢
         let trendSelectedIndex = -1;   // 目前高亮顯示的節點索引
+
+        // 編輯歷史紀錄 Modal 狀態
+        let editingWorkoutId = null;
+        let editMode = 'strength';
+        let editWeightUnit = 'kg';
 
         // 計時器狀態
         let timerTotalSeconds = 60;
@@ -1249,6 +1352,122 @@
             showToast('已刪除該筆紀錄');
         }
 
+        // ==================== 手動修改歷史紀錄 ====================
+        function openEditWorkoutModal(id) {
+            const item = workouts.find(w => w.id === id);
+            if (!item) return;
+
+            editingWorkoutId = id;
+            document.getElementById('edit-date').value = item.date || getLocalDateString(new Date());
+            document.getElementById('edit-name').value = item.name || '';
+            document.getElementById('edit-note').value = item.note || '';
+
+            // 填入使用者下拉選單（保留該筆紀錄原本的使用者，避免被移除後找不到）
+            const itemUser = getWorkoutUser(item);
+            const userOptions = settings.users.includes(itemUser)
+                ? settings.users
+                : [itemUser, ...settings.users];
+            const userSelect = document.getElementById('edit-user');
+            userSelect.innerHTML = userOptions.map(u => `<option value="${escapeHTML(u)}">${escapeHTML(u)}</option>`).join('');
+            userSelect.value = itemUser;
+
+            // 填入重訓與有氧欄位值
+            document.getElementById('edit-weight').value = item.weight !== undefined ? item.weight : 0;
+            document.getElementById('edit-reps').value = item.reps || 10;
+            document.getElementById('edit-sets').value = item.sets || 1;
+            document.getElementById('edit-duration').value = item.duration || 30;
+            document.getElementById('edit-distance').value = item.distance !== undefined ? item.distance : 0;
+
+            setEditWeightUnit(item.unit === 'lb' ? 'lb' : 'kg');
+            setEditMode(item.type === 'cardio' ? 'cardio' : 'strength');
+
+            const modal = document.getElementById('edit-workout-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditWorkoutModal() {
+            editingWorkoutId = null;
+            const modal = document.getElementById('edit-workout-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function setEditMode(mode) {
+            editMode = mode;
+            const isStrength = mode === 'strength';
+            document.getElementById('edit-mode-strength-btn').className = isStrength
+                ? 'py-2 rounded-lg text-xs font-bold transition-all bg-emerald-500 text-black'
+                : 'py-2 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white';
+            document.getElementById('edit-mode-cardio-btn').className = !isStrength
+                ? 'py-2 rounded-lg text-xs font-bold transition-all bg-sky-500 text-black'
+                : 'py-2 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white';
+
+            document.getElementById('edit-strength-fields').classList.toggle('hidden', !isStrength);
+            document.getElementById('edit-cardio-fields').classList.toggle('hidden', isStrength);
+        }
+
+        function setEditWeightUnit(unit) {
+            editWeightUnit = unit;
+            const isKg = unit === 'kg';
+            document.getElementById('edit-unit-kg-btn').className = isKg
+                ? 'rounded-lg text-xs font-bold transition-all bg-emerald-500 text-black'
+                : 'rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white';
+            document.getElementById('edit-unit-lb-btn').className = !isKg
+                ? 'rounded-lg text-xs font-bold transition-all bg-emerald-500 text-black'
+                : 'rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white';
+        }
+
+        function saveEditedWorkout() {
+            const idx = workouts.findIndex(w => w.id === editingWorkoutId);
+            if (idx === -1) {
+                closeEditWorkoutModal();
+                return;
+            }
+
+            const name = document.getElementById('edit-name').value.trim();
+            const date = document.getElementById('edit-date').value;
+            const user = document.getElementById('edit-user').value || settings.currentUser;
+            const note = document.getElementById('edit-note').value.trim();
+
+            if (!name) {
+                showToast('請輸入運動項目名稱');
+                document.getElementById('edit-name').focus();
+                return;
+            }
+            if (!date) {
+                showToast('請選擇日期');
+                return;
+            }
+
+            const updated = {
+                id: workouts[idx].id,
+                date: date,
+                user: user,
+                type: editMode,
+                name: name,
+                note: note
+            };
+
+            if (editMode === 'strength') {
+                updated.weight = parseFloat(document.getElementById('edit-weight').value) || 0;
+                updated.unit = editWeightUnit;
+                updated.reps = parseInt(document.getElementById('edit-reps').value, 10) || 1;
+                updated.sets = parseInt(document.getElementById('edit-sets').value, 10) || 1;
+            } else {
+                updated.duration = parseInt(document.getElementById('edit-duration').value, 10) || 1;
+                updated.distance = parseFloat(document.getElementById('edit-distance').value) || 0;
+            }
+
+            workouts[idx] = updated;
+            saveToStorage();
+            renderTodayList();
+            if (currentTab === 'history') renderHistory();
+            if (currentTab === 'stats') renderStats();
+            closeEditWorkoutModal();
+            showToast(`已更新：${updated.name}`);
+        }
+
         // ==================== 卡片渲染 ====================
         function createWorkoutCardHTML(item) {
             const isStrength = item.type === 'strength';
@@ -1292,11 +1511,18 @@
                         </div>
                         ${detailHTML}
                     </div>
-                    <button type="button" onclick="deleteWorkout(${item.id})" aria-label="刪除此紀錄" class="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 active:scale-90 transition-all shrink-0">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                        </svg>
-                    </button>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="openEditWorkoutModal(${item.id})" aria-label="編輯此紀錄" class="p-2 rounded-xl text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10 active:scale-90 transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                            </svg>
+                        </button>
+                        <button type="button" onclick="deleteWorkout(${item.id})" aria-label="刪除此紀錄" class="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 active:scale-90 transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             `;
         }
