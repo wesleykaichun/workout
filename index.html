@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>我的運動紀錄 PWA</title>
+
+    <!-- iOS PWA 主畫面設定 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="運動紀錄">
+    <meta name="theme-color" content="#09090b">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: #09090b;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+
+        /* iOS 玻璃擬態卡片 */
+        .glass-card {
+            background: rgba(24, 24, 27, 0.72);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+        }
+
+        /* 頂部與底部安全區域適配（iPhone 瀏海與底部橫條） */
+        .top-header {
+            background: rgba(9, 9, 11, 0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            padding-top: max(env(safe-area-inset-top), 12px);
+        }
+
+        .bottom-nav {
+            background: rgba(18, 18, 21, 0.88);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        /* 隱藏數字輸入框預設上下箭頭 */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        /* 橫向捲動標籤隱藏捲軸 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 彈出動畫 */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-up {
+            animation: fadeSlideUp 0.25s ease-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-zinc-950 text-slate-100 selection:bg-emerald-500/30">
+
+    <!-- 背景微光裝飾 -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div class="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl"></div>
+        <div class="absolute top-1/2 -left-28 w-72 h-72 rounded-full bg-sky-500/10 blur-3xl"></div>
+    </div>
+
+    <!-- 頂部固定導覽列 -->
+    <header class="top-header fixed top-0 left-0 right-0 z-40">
+        <div class="max-w-lg mx-auto px-5 pb-3.5 flex items-end justify-between">
+            <div>
+                <p id="header-date" class="text-xs font-medium text-emerald-400 tracking-wide">載入中...</p>
+                <h1 id="header-title" class="text-2xl font-extrabold tracking-tight text-white mt-0.5">紀錄運動</h1>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="openAddUserModal()" class="px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-95 border border-emerald-500/30 text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all">
+                    <span>👤</span>
+                    <span id="header-user-name" class="max-w-[84px] truncate">我</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區域 -->
+    <main class="relative z-10 max-w-lg mx-auto px-4 pt-24 pb-28">
+
+        <!-- ==================== 分頁 1：紀錄 (Log) ==================== -->
+        <div id="tab-log" class="tab-panel space-y-5 animate-fade-up">
+
+            <!-- 組間休息計時器卡片 -->
+            <section class="glass-card rounded-3xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400" id="timer-status-dot"></span>
+                        <h2 class="text-xs font-semibold text-slate-300 uppercase tracking-wider">組間休息計時器</h2>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="setTimerPreset(30)" class="px-2.5 py-1 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-[11px] font-semibold text-slate-300 transition-colors">30s</button>
+                        <button type="button" onclick="setTimerPreset(60)" class="px-2.5 py-1 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-[11px] font-semibold text-slate-300 transition-colors">60s</button>
+                        <button type="button" onclick="setTimerPreset(90)" class="px-2.5 py-1 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-[11px] font-semibold text-slate-300 transition-colors">90s</button>
+                        <button type="button" onclick="setTimerPreset(120)" class="px-2.5 py-1 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-[11px] font-semibold text-slate-300 transition-colors">2m</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-4">
+                    <div id="timer-display" class="text-4xl font-extrabold tracking-tight text-white tabular-nums">
+                        01:00
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="timer-toggle-btn" onclick="toggleTimer()" class="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-black text-sm font-bold transition-all">
+                            開始
+                        </button>
+                        <button type="button" onclick="resetTimer()" class="px-3.5 py-2.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-slate-300 text-sm font-semibold border border-white/10 transition-all">
+                            重設
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 進度條 -->
+                <div class="mt-3 h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+                    <div id="timer-progress" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 100%;"></div>
+                </div>
+            </section>
+
+            <!-- 新增運動表單 -->
+            <section class="glass-card rounded-3xl p-5 space-y-4">
+                <!-- 使用者選擇列 -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-medium text-slate-400">紀錄使用者</label>
+                        <button type="button" onclick="openAddUserModal()" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 active:scale-95 transition-all">
+                            ＋ 新增使用者
+                        </button>
+                    </div>
+                    <div id="log-user-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                        <!-- 由 JS 渲染使用者選項 -->
+                    </div>
+                </div>
+
+                <!-- 重訓 / 有氧 切換 -->
+                <div class="p-1 rounded-2xl bg-zinc-900 border border-white/10 grid grid-cols-2 gap-1">
+                    <button type="button" id="mode-strength-btn" onclick="setWorkoutMode('strength')" class="py-2.5 rounded-xl text-sm font-bold transition-all bg-emerald-500 text-black">
+                        🏋️ 重訓肌力
+                    </button>
+                    <button type="button" id="mode-cardio-btn" onclick="setWorkoutMode('cardio')" class="py-2.5 rounded-xl text-sm font-bold transition-all text-slate-400 hover:text-white">
+                        🏃 有氧運動
+                    </button>
+                </div>
+
+                <!-- 常用動作快選標籤 -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-2">快速選擇動作</label>
+                    <div id="quick-tags" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                        <!-- 由 JS 渲染 -->
+                    </div>
+                </div>
+
+                <!-- 動作名稱輸入 -->
+                <div>
+                    <label for="input-name" class="block text-xs font-medium text-slate-400 mb-1.5">運動項目 / 動作名稱</label>
+                    <input id="input-name" type="text" placeholder="例如：臥推、深蹲、跑步" class="w-full px-4 py-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-base font-medium transition-colors">
+                </div>
+
+                <!-- 重訓專屬欄位：重量、次數、組數、備註 -->
+                <div id="strength-fields" class="space-y-4">
+                    <!-- 重量 (kg / lb) -->
+                    <div class="bg-zinc-900/70 rounded-2xl p-3.5 border border-white/5 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <span class="block text-sm font-semibold text-white">重量</span>
+                                <span id="weight-convert-hint" class="text-xs text-emerald-400/90 tabular-nums">≈ 88.2 lb</span>
+                            </div>
+                            <!-- kg / lb 切換按鈕 -->
+                            <div class="p-0.5 rounded-xl bg-zinc-800 border border-white/10 grid grid-cols-2 gap-0.5 w-28">
+                                <button type="button" id="unit-kg-btn" onclick="setFormWeightUnit('kg')" class="py-1.5 rounded-lg text-xs font-bold transition-all bg-emerald-500 text-black">kg</button>
+                                <button type="button" id="unit-lb-btn" onclick="setFormWeightUnit('lb')" class="py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white">lb</button>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-1">
+                            <button type="button" onclick="stepWeight(-1)" class="w-12 h-11 rounded-xl bg-zinc-800 active:scale-90 text-xl font-bold text-slate-200 flex items-center justify-center">−</button>
+                            <div class="flex items-baseline justify-center gap-1.5 flex-1">
+                                <input id="input-weight" type="number" step="0.5" min="0" value="40" oninput="updateWeightConvertHint()" class="w-24 text-center bg-transparent text-2xl font-bold text-white focus:outline-none tabular-nums">
+                                <span id="input-weight-unit-label" class="text-sm font-semibold text-slate-400">kg</span>
+                            </div>
+                            <button type="button" onclick="stepWeight(1)" class="w-12 h-11 rounded-xl bg-zinc-800 active:scale-90 text-xl font-bold text-emerald-400 flex items-center justify-center">+</button>
+                        </div>
+                    </div>
+
+                    <!-- 次數 (reps) -->
+                    <div class="flex items-center justify-between bg-zinc-900/70 rounded-2xl p-3 border border-white/5">
+                        <div>
+                            <span class="block text-sm font-semibold text-white">次數</span>
+                            <span class="text-xs text-slate-400">每組次數 (reps)</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="stepValue('input-reps', -1)" class="w-11 h-11 rounded-xl bg-zinc-800 active:scale-90 text-xl font-bold text-slate-200 flex items-center justify-center">−</button>
+                            <input id="input-reps" type="number" min="1" value="10" class="w-16 text-center bg-transparent text-xl font-bold text-white focus:outline-none tabular-nums">
+                            <button type="button" onclick="stepValue('input-reps', 1)" class="w-11 h-11 rounded-xl bg-zinc-800 active:scale-90 text-xl font-bold text-emerald-400 flex items-center justify-center">+</button>
+                        </div>
+                    </div>
+
+                    <!-- 組數 (sets) -->
+                    <div class="flex items-center justify-between bg-zinc-900/70 rounded-2xl p-3 border border-white/5">
+                        <div>
+                            <span class="block text-sm font-semibold text-white">組數</span>
+                            <span class="text-xs text-slate-400">完成組數 (sets)</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="stepValue('input-sets', -1)" class="w-11 h-11 rounded-xl bg-zinc-800 active:scale-90 text-xl font-bold text-slate-200 flex items-center justify-center">−</button>
+                            <input id="input-sets" type="number" min="1" value="4" class="w-16 text-center bg-transparent text-xl font-bold text-white focus:outline-none tabular-nums">
+                            <button type="button" onclick="stepValue('input-sets', 1)" class="w-11 h-11 rounded-xl bg-zinc-800 active:scale-90 text-xl font-bold text-emerald-400 flex items-center justify-center">+</button>
+                        </div>
+                    </div>
+
+                    <!-- 重訓備註 -->
+                    <div>
+                        <label for="input-strength-note" class="block text-xs font-medium text-slate-400 mb-1.5">備註 (選填)</label>
+                        <input id="input-strength-note" type="text" placeholder="例如：RPE 8、最後一組力竭" class="w-full px-4 py-3 rounded-2xl bg-zinc-900/90 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm">
+                    </div>
+                </div>
+
+                <!-- 有氧專屬欄位：時長、距離、備註 -->
+                <div id="cardio-fields" class="hidden space-y-4">
+                    <!-- 時間 (分鐘) -->
+                    <div class="flex items-center justify-between bg-zinc-900/70 rounded-2xl p-3 border border-white/5">
+                        <div>
+                            <span class="block text-sm font-semibold text-white">時間</span>
+                            <span class="text-xs text-slate-400">運動時長 (分鐘)</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="stepValue('input-duration', -5)" class="w-11 h-11 rounded-xl bg-zinc-800 active:scale-90 text-xl font-bold text-slate-200 flex items-center justify-center">−</button>
+                            <input id="input-duration" type="number" min="1" value="30" class="w-16 text-center bg-transparent text-xl font-bold text-white focus:outline-none tabular-nums">
+                            <button type="button" onclick="stepValue('input-duration', 5)" class="w-11 h-11 rounded-xl bg-zinc-800 active:scale-90 text-xl font-bold text-sky-400 flex items-center justify-center">+</button>
+                        </div>
+                    </div>
+
+                    <!-- 距離 (公里) -->
+                    <div class="flex items-center justify-between bg-zinc-900/70 rounded-2xl p-3 border border-white/5">
+                        <div>
+                            <span class="block text-sm font-semibold text-white">距離</span>
+                            <span class="text-xs text-slate-400">移動距離 (km，選填)</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="stepValue('input-distance', -0.5)" class="w-11 h-11 rounded-xl bg-zinc-800 active:scale-90 text-xl font-bold text-slate-200 flex items-center justify-center">−</button>
+                            <input id="input-distance" type="number" step="0.1" min="0" value="5.0" class="w-16 text-center bg-transparent text-xl font-bold text-white focus:outline-none tabular-nums">
+                            <button type="button" onclick="stepValue('input-distance', 0.5)" class="w-11 h-11 rounded-xl bg-zinc-800 active:scale-90 text-xl font-bold text-sky-400 flex items-center justify-center">+</button>
+                        </div>
+                    </div>
+
+                    <!-- 有氧備註 -->
+                    <div>
+                        <label for="input-note" class="block text-xs font-medium text-slate-400 mb-1.5">備註 (選填)</label>
+                        <input id="input-note" type="text" placeholder="例如：平均心率 145、河濱慢跑" class="w-full px-4 py-3 rounded-2xl bg-zinc-900/90 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 text-sm">
+                    </div>
+                </div>
+
+                <!-- 儲存按鈕 -->
+                <button type="button" onclick="saveWorkout()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 active:scale-[0.98] text-black font-extrabold text-base shadow-lg shadow-emerald-500/20 transition-all">
+                    ＋ 儲存這筆運動紀錄
+                </button>
+            </section>
+
+            <!-- 今日紀錄列表 -->
+            <section class="space-y-3">
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="text-sm font-bold text-white">今日已完成</h3>
+                    <span id="today-count-badge" class="text-xs font-medium text-slate-400">0 筆</span>
+                </div>
+                <div id="today-list" class="space-y-2.5">
+                    <!-- 由 JS 渲染 -->
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================== 分頁 2：歷史 (History) ==================== -->
+        <div id="tab-history" class="tab-panel hidden space-y-4 animate-fade-up">
+            <!-- 使用者篩選列 -->
+            <div id="history-user-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                <!-- 由 JS 渲染使用者篩選 -->
+            </div>
+
+            <!-- 篩選器 -->
+            <div class="p-1 rounded-2xl bg-zinc-900 border border-white/10 grid grid-cols-3 gap-1">
+                <button type="button" id="filter-all" onclick="setHistoryFilter('all')" class="py-2 rounded-xl text-xs font-bold transition-all bg-emerald-500 text-black">全部</button>
+                <button type="button" id="filter-strength" onclick="setHistoryFilter('strength')" class="py-2 rounded-xl text-xs font-bold transition-all text-slate-400 hover:text-white">重訓</button>
+                <button type="button" id="filter-cardio" onclick="setHistoryFilter('cardio')" class="py-2 rounded-xl text-xs font-bold transition-all text-slate-400 hover:text-white">有氧</button>
+            </div>
+
+            <!-- 歷史清單 -->
+            <div id="history-list" class="space-y-5">
+                <!-- 由 JS 渲染 -->
+            </div>
+        </div>
+
+        <!-- ==================== 分頁 3：統計 (Stats) ==================== -->
+        <div id="tab-stats" class="tab-panel hidden space-y-5 animate-fade-up">
+            <!-- 使用者篩選列 -->
+            <div id="stats-user-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                <!-- 由 JS 渲染使用者篩選 -->
+            </div>
+
+            <!-- 摘要數據卡片 -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="glass-card rounded-3xl p-4">
+                    <p class="text-xs text-slate-400 font-medium">本週運動次數</p>
+                    <p class="mt-1.5 text-3xl font-bold text-emerald-400 tabular-nums">
+                        <span id="stat-week-count">0</span> <span class="text-sm font-normal text-slate-400">筆</span>
+                    </p>
+                </div>
+                <div class="glass-card rounded-3xl p-4">
+                    <p class="text-xs text-slate-400 font-medium">連續運動天數</p>
+                    <p class="mt-1.5 text-3xl font-bold text-amber-400 tabular-nums">
+                        <span id="stat-streak-days">0</span> <span class="text-sm font-normal text-slate-400">天</span>
+                    </p>
+                </div>
+                <div class="glass-card rounded-3xl p-4 col-span-2 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs text-slate-400 font-medium">累積重訓總訓練量 (依偏好單位換算)</p>
+                        <p class="mt-1 text-3xl font-bold text-white tabular-nums">
+                            <span id="stat-total-volume">0</span> <span id="stat-volume-unit" class="text-sm font-normal text-emerald-400">kg</span>
+                        </p>
+                        <p id="stat-volume-convert-hint" class="text-xs text-slate-500 mt-1 tabular-nums">≈ 0 lb</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-2xl">
+                        🔥
+                    </div>
+                </div>
+            </div>
+
+            <!-- 動作力量與成長趨勢折線圖 -->
+            <div class="glass-card rounded-3xl p-5 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-white">成長趨勢折線圖</h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">點擊折線節點可查看當日明細</p>
+                    </div>
+                    <!-- 指標切換：最大重量 / 總訓練量 -->
+                    <div class="p-0.5 rounded-xl bg-zinc-900 border border-white/10 grid grid-cols-2 gap-0.5 shrink-0">
+                        <button type="button" id="trend-metric-weight" onclick="setTrendMetric('maxWeight')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all bg-emerald-500 text-black">最大重量</button>
+                        <button type="button" id="trend-metric-volume" onclick="setTrendMetric('volume')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all text-slate-400 hover:text-white">總訓練量</button>
+                    </div>
+                </div>
+
+                <!-- 動作選擇列 -->
+                <div id="trend-exercise-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                    <!-- 由 JS 渲染重訓動作標籤 -->
+                </div>
+
+                <!-- 成長數據摘要：PR / 最近一次 / 成長幅度 -->
+                <div id="trend-kpi-row" class="grid grid-cols-3 gap-2">
+                    <div class="rounded-2xl bg-zinc-900/80 border border-white/5 p-2.5 text-center">
+                        <p class="text-[10px] text-slate-400">歷史最高 (PR)</p>
+                        <p id="trend-kpi-pr" class="text-sm font-bold text-amber-400 mt-0.5 tabular-nums">--</p>
+                    </div>
+                    <div class="rounded-2xl bg-zinc-900/80 border border-white/5 p-2.5 text-center">
+                        <p class="text-[10px] text-slate-400">最近一次</p>
+                        <p id="trend-kpi-latest" class="text-sm font-bold text-white mt-0.5 tabular-nums">--</p>
+                    </div>
+                    <div class="rounded-2xl bg-zinc-900/80 border border-white/5 p-2.5 text-center">
+                        <p class="text-[10px] text-slate-400">成長幅度</p>
+                        <p id="trend-kpi-growth" class="text-sm font-bold text-emerald-400 mt-0.5 tabular-nums">--</p>
+                    </div>
+                </div>
+
+                <!-- SVG 折線圖容器 -->
+                <div id="trend-line-chart" class="w-full min-h-[180px] flex items-center justify-center">
+                    <!-- 由 JS 渲染 SVG 折線圖 -->
+                </div>
+
+                <!-- 選中節點明細列 -->
+                <div id="trend-point-detail" class="hidden rounded-2xl bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-2.5 flex items-center justify-between text-xs">
+                    <span id="trend-detail-date" class="font-semibold text-emerald-300 tabular-nums">--</span>
+                    <span id="trend-detail-value" class="font-bold text-white tabular-nums">--</span>
+                </div>
+            </div>
+
+            <!-- 近 7 天活動長條圖 -->
+            <div class="glass-card rounded-3xl p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-sm font-semibold text-white">近 7 天運動頻率</h3>
+                    <span class="text-xs text-slate-400">每日筆數</span>
+                </div>
+                <div id="weekly-chart" class="h-44 flex items-end justify-between gap-2 pt-4">
+                    <!-- 由 JS 渲染長條圖 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 分頁 4：設定與關於 (Settings) ==================== -->
+        <div id="tab-settings" class="tab-panel hidden space-y-5 animate-fade-up">
+
+            <!-- 使用者管理卡片 -->
+            <div class="glass-card rounded-3xl p-5 space-y-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-white">使用者管理</h3>
+                    <p class="text-xs text-slate-400 mt-1">新增不同的運動者，紀錄時即可快速切換並分別統計。</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input id="settings-new-user-input" type="text" placeholder="輸入新使用者名稱" onkeydown="if(event.key==='Enter') addUserFromSettings()" class="flex-1 px-4 py-3 rounded-2xl bg-zinc-900/90 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm transition-colors">
+                    <button type="button" onclick="addUserFromSettings()" class="px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-black text-sm font-bold shrink-0 transition-all">
+                        新增
+                    </button>
+                </div>
+                <div id="settings-user-list" class="flex flex-wrap gap-2 pt-1">
+                    <!-- 由 JS 渲染使用者列表 -->
+                </div>
+            </div>
+
+            <!-- 偏好設定：預設重量單位 -->
+            <div class="glass-card rounded-3xl p-5 space-y-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-white">預設重量單位</h3>
+                    <p class="text-xs text-slate-400 mt-1">影響新增重訓時的預設單位與統計總訓練量顯示（1 kg = 2.20462 lb）。</p>
+                </div>
+                <div class="p-1 rounded-2xl bg-zinc-900 border border-white/10 grid grid-cols-2 gap-1">
+                    <button type="button" id="pref-unit-kg" onclick="setDefaultUnit('kg')" class="py-2.5 rounded-xl text-sm font-semibold transition-all bg-emerald-500 text-black">
+                        公斤 (kg)
+                    </button>
+                    <button type="button" id="pref-unit-lb" onclick="setDefaultUnit('lb')" class="py-2.5 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-white">
+                        磅 (lb)
+                    </button>
+                </div>
+            </div>
+
+            <!-- 製作者與關於卡片 -->
+            <div class="glass-card rounded-3xl p-5 space-y-4 border border-emerald-500/20">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500/25 to-teal-500/10 border border-emerald-500/30 flex items-center justify-center text-xl shadow-inner">
+                        ✨
+                    </div>
+                    <div>
+                        <p class="text-xs text-emerald-400 font-semibold tracking-wider uppercase">Creator</p>
+                        <h3 class="text-base font-bold text-white">Made by <span class="creator-name-display">Me</span></h3>
+                        <p class="text-xs text-slate-400 mt-0.5">專屬 iPhone 運動紀錄 PWA</p>
+                    </div>
+                </div>
+                <div class="pt-2 border-t border-white/10">
+                    <label for="creator-name-input" class="block text-xs font-medium text-slate-400 mb-1.5">自訂製作者名稱（即時同步儲存）</label>
+                    <input id="creator-name-input" type="text" value="Me" oninput="updateCreatorName(this.value)" placeholder="輸入你的名字或暱稱" class="w-full px-4 py-3 rounded-2xl bg-zinc-900/90 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm transition-colors">
+                </div>
+            </div>
+
+            <!-- 資料備份與管理 -->
+            <div class="glass-card rounded-3xl p-5 space-y-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-white">資料備份與還原</h3>
+                    <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                        所有運動紀錄與設定皆儲存在手機本地空間 (<code class="text-emerald-400">localStorage</code>)。建議定期匯出 JSON 備份。
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" onclick="exportData()" class="py-3 px-4 rounded-2xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-sm font-semibold text-white flex items-center justify-center gap-2 border border-white/10 transition-all">
+                        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        匯出備份
+                    </button>
+                    <label class="py-3 px-4 rounded-2xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-sm font-semibold text-white flex items-center justify-center gap-2 border border-white/10 cursor-pointer transition-all">
+                        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                        匯入還原
+                        <input type="file" id="import-file" accept=".json" class="hidden" onchange="importData(event)">
+                    </label>
+                </div>
+
+                <div class="pt-2 border-t border-white/10">
+                    <button type="button" onclick="openClearModal()" class="w-full py-2.5 rounded-xl text-xs font-medium text-rose-400 hover:bg-rose-500/10 active:scale-95 transition-all">
+                        清除所有紀錄（含預設範例資料）
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 頁尾製作者署名 -->
+        <footer class="mt-8 mb-2 text-center">
+            <p class="text-[11px] text-slate-500 tracking-wide">
+                Made by <span class="creator-name-display font-medium text-slate-400">Me</span>
+            </p>
+        </footer>
+    </main>
+
+    <!-- iOS 風格底部導覽列 -->
+    <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40">
+        <div class="max-w-lg mx-auto grid grid-cols-4 h-16">
+            <button type="button" onclick="switchTab('log')" id="nav-log" class="flex flex-col items-center justify-center gap-1 text-emerald-400 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+                </svg>
+                <span class="text-[11px] font-semibold">紀錄</span>
+            </button>
+            <button type="button" onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center justify-center gap-1 text-slate-500 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span class="text-[11px] font-semibold">歷史</span>
+            </button>
+            <button type="button" onclick="switchTab('stats')" id="nav-stats" class="flex flex-col items-center justify-center gap-1 text-slate-500 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                </svg>
+                <span class="text-[11px] font-semibold">統計</span>
+            </button>
+            <button type="button" onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center gap-1 text-slate-500 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
+                <span class="text-[11px] font-semibold">設定</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- 頂部浮動 Toast 提示訊息 -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-[-10px]">
+        <div class="px-4 py-2.5 rounded-full bg-zinc-800/95 border border-emerald-500/40 text-sm font-semibold text-white shadow-xl backdrop-blur-md flex items-center gap-2 whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="toast-message">已儲存</span>
+        </div>
+    </div>
+
+    <!-- 自訂確認清除 Modal（取代瀏覽器原生 confirm） -->
+    <div id="clear-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm px-6">
+        <div class="glass-card rounded-3xl p-6 max-w-sm w-full space-y-4 border border-white/10">
+            <div class="space-y-1.5">
+                <h3 class="text-lg font-bold text-white">確定要清除所有紀錄嗎？</h3>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    這個動作會刪除本機儲存的所有運動紀錄，且無法復原。建議先匯出 JSON 備份。
+                </p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" onclick="closeClearModal()" class="py-3 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-slate-200 transition-colors">
+                    取消
+                </button>
+                <button type="button" onclick="executeClearAll()" class="py-3 rounded-2xl bg-rose-500 hover:bg-rose-400 text-sm font-bold text-white transition-colors">
+                    確定清除
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂新增使用者 Modal -->
+    <div id="add-user-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm px-6">
+        <div class="glass-card rounded-3xl p-6 max-w-sm w-full space-y-4 border border-white/10">
+            <div class="space-y-1">
+                <h3 class="text-lg font-bold text-white">新增使用者</h3>
+                <p class="text-xs text-slate-400">新增後會自動切換為目前紀錄的使用者。</p>
+            </div>
+            <input id="modal-new-user-input" type="text" placeholder="例如：小明、阿美、朋友A" onkeydown="if(event.key==='Enter') submitAddUserModal()" class="w-full px-4 py-3 rounded-2xl bg-zinc-900/90 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm">
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" onclick="closeAddUserModal()" class="py-3 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-slate-200 transition-colors">
+                    取消
+                </button>
+                <button type="button" onclick="submitAddUserModal()" class="py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-sm font-bold text-black transition-colors">
+                    新增並切換
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 常數與狀態管理 ====================
+        const STORAGE_KEY = 'my_workout_logs_v1';
+        const SETTINGS_KEY = 'my_workout_settings_v1';
+        const INIT_FLAG_KEY = 'my_workout_initialized_v1';
+        const LB_PER_KG = 2.20462;
+
+        const QUICK_EXERCISES = {
+            strength: ['臥推', '深蹲', '硬舉', '滑輪下拉', '啞鈴肩推', '核心'],
+            cardio: ['跑步', '飛輪', '游泳', '快走', '羽球']
+        };
+
+        let workouts = [];
+        let settings = {
+            defaultUnit: 'kg',
+            creatorName: 'Me',
+            users: ['我'],
+            currentUser: '我'
+        };
+        let currentMode = 'strength'; // 'strength' | 'cardio'
+        let currentWeightUnit = 'kg'; // 表單目前選擇的重量單位
+        let currentTab = 'log';       // 'log' | 'history' | 'stats' | 'settings'
+        let historyFilter = 'all';    // 'all' | 'strength' | 'cardio'
+        let historyUserFilter = 'all'; // 'all' | 使用者名稱
+        let statsUserFilter = 'all';   // 'all' | 使用者名稱
+        let trendMetric = 'maxWeight'; // 'maxWeight' | 'volume'
+        let trendSelectedExercise = ''; // 目前折線圖選取的重訓動作
+        let trendPointsCache = [];     // 暫存折線圖節點供點擊查詢
+        let trendSelectedIndex = -1;   // 目前高亮顯示的節點索引
+
+        // 計時器狀態
+        let timerTotalSeconds = 60;
+        let timerRemaining = 60;
+        let timerInterval = null;
+        let isTimerRunning = false;
+        let toastTimeout = null;
+
+        // ==================== 初始化 ====================
+        window.addEventListener('DOMContentLoaded', () => {
+            updateHeaderDate();
+            loadSettings();
+            loadWorkouts();
+            renderUserSelectors();
+            renderQuickTags();
+            renderTodayList();
+            updateTimerUI();
+            updateWeightConvertHint();
+        });
+
+        function updateHeaderDate() {
+            const now = new Date();
+            const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+            const str = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 · 星期${weekdays[now.getDay()]}`;
+            document.getElementById('header-date').textContent = str;
+        }
+
+        function getLocalDateString(dateObj = new Date()) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // ==================== 設定與資料讀寫 ====================
+        function loadSettings() {
+            try {
+                const raw = localStorage.getItem(SETTINGS_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    settings.defaultUnit = parsed.defaultUnit === 'lb' ? 'lb' : 'kg';
+                    settings.creatorName = typeof parsed.creatorName === 'string' && parsed.creatorName.trim()
+                        ? parsed.creatorName
+                        : 'Me';
+                    if (Array.isArray(parsed.users) && parsed.users.length > 0) {
+                        settings.users = parsed.users.filter(u => typeof u === 'string' && u.trim());
+                    }
+                    if (!settings.users || settings.users.length === 0) {
+                        settings.users = ['我'];
+                    }
+                    settings.currentUser = settings.users.includes(parsed.currentUser)
+                        ? parsed.currentUser
+                        : settings.users[0];
+                }
+            } catch (err) {
+                console.error('讀取設定失敗:', err);
+            }
+            currentWeightUnit = settings.defaultUnit;
+            applyUnitUI();
+            applyCreatorNameUI();
+        }
+
+        function saveSettings() {
+            try {
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+            } catch (err) {
+                showToast('儲存設定失敗');
+            }
+        }
+
+        function loadWorkouts() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                const initialized = localStorage.getItem(INIT_FLAG_KEY);
+                if (raw) {
+                    workouts = JSON.parse(raw);
+                } else if (!initialized) {
+                    // 初次使用自動建立 3 筆範例資料方便體驗
+                    const today = new Date();
+                    const yesterday = new Date();
+                    yesterday.setDate(today.getDate() - 1);
+                    const twoDaysAgo = new Date();
+                    twoDaysAgo.setDate(today.getDate() - 2);
+
+                    workouts = [
+                        {
+                            id: Date.now() - 3000,
+                            date: getLocalDateString(today),
+                            user: settings.currentUser,
+                            type: 'strength',
+                            name: '臥推',
+                            weight: 60,
+                            unit: 'kg',
+                            reps: 10,
+                            sets: 4,
+                            note: '熱身後正式組（範例資料）'
+                        },
+                        {
+                            id: Date.now() - 2000,
+                            date: getLocalDateString(yesterday),
+                            user: settings.currentUser,
+                            type: 'cardio',
+                            name: '跑步',
+                            duration: 35,
+                            distance: 5.2,
+                            note: '河濱公園慢跑（範例資料）'
+                        },
+                        {
+                            id: Date.now() - 1000,
+                            date: getLocalDateString(twoDaysAgo),
+                            user: settings.currentUser,
+                            type: 'strength',
+                            name: '深蹲',
+                            weight: 175,
+                            unit: 'lb',
+                            reps: 8,
+                            sets: 4,
+                            note: '範例資料（lb 單位）'
+                        }
+                    ];
+                    localStorage.setItem(INIT_FLAG_KEY, '1');
+                    saveToStorage();
+                } else {
+                    workouts = [];
+                }
+            } catch (err) {
+                console.error('讀取紀錄失敗:', err);
+                workouts = [];
+            }
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(workouts));
+            } catch (err) {
+                showToast('儲存空間不足，無法寫入');
+            }
+        }
+
+        // ==================== 分頁切換 ====================
+        function switchTab(tab) {
+            currentTab = tab;
+            const titles = { log: '紀錄運動', history: '歷史紀錄', stats: '統計分析', settings: '設定與關於' };
+            document.getElementById('header-title').textContent = titles[tab];
+
+            ['log', 'history', 'stats', 'settings'].forEach(t => {
+                const panel = document.getElementById(`tab-${t}`);
+                const nav = document.getElementById(`nav-${t}`);
+                if (t === tab) {
+                    panel.classList.remove('hidden');
+                    nav.classList.remove('text-slate-500');
+                    nav.classList.add('text-emerald-400');
+                } else {
+                    panel.classList.add('hidden');
+                    nav.classList.remove('text-emerald-400');
+                    nav.classList.add('text-slate-500');
+                }
+            });
+
+            if (tab === 'history') renderHistory();
+            if (tab === 'stats') renderStats();
+            if (tab === 'log') renderTodayList();
+            if (tab === 'settings') renderUserSelectors();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==================== 多使用者管理與切換 ====================
+        function getWorkoutUser(item) {
+            return item.user || settings.users[0] || '我';
+        }
+
+        function renderUserSelectors() {
+            const headerName = document.getElementById('header-user-name');
+            if (headerName) headerName.textContent = settings.currentUser;
+
+            // 1. 紀錄頁：使用者選擇列
+            const logPills = document.getElementById('log-user-pills');
+            if (logPills) {
+                logPills.innerHTML = settings.users.map(u => {
+                    const active = u === settings.currentUser;
+                    const cls = active
+                        ? 'bg-emerald-500 text-black border-emerald-400 shadow-sm shadow-emerald-500/30'
+                        : 'bg-zinc-900/90 text-slate-300 border-white/10 hover:bg-zinc-800';
+                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
+                    return `
+                        <button type="button" onclick="selectActiveUser(${safeArg})" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 ${cls}">
+                            <span>👤</span>
+                            <span>${escapeHTML(u)}</span>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            // 2. 歷史頁：使用者篩選列
+            const histPills = document.getElementById('history-user-pills');
+            if (histPills) {
+                const options = ['all', ...settings.users];
+                histPills.innerHTML = options.map(u => {
+                    const active = u === historyUserFilter;
+                    const label = u === 'all' ? '全部使用者' : `👤 ${escapeHTML(u)}`;
+                    const cls = active
+                        ? 'bg-emerald-500 text-black border-emerald-400'
+                        : 'bg-zinc-900/90 text-slate-300 border-white/10 hover:bg-zinc-800';
+                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
+                    return `
+                        <button type="button" onclick="setHistoryUserFilter(${safeArg})" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 ${cls}">
+                            ${label}
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            // 3. 統計頁：使用者篩選列
+            const statsPills = document.getElementById('stats-user-pills');
+            if (statsPills) {
+                const options = ['all', ...settings.users];
+                statsPills.innerHTML = options.map(u => {
+                    const active = u === statsUserFilter;
+                    const label = u === 'all' ? '全部使用者' : `👤 ${escapeHTML(u)}`;
+                    const cls = active
+                        ? 'bg-emerald-500 text-black border-emerald-400'
+                        : 'bg-zinc-900/90 text-slate-300 border-white/10 hover:bg-zinc-800';
+                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
+                    return `
+                        <button type="button" onclick="setStatsUserFilter(${safeArg})" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 ${cls}">
+                            ${label}
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            // 4. 設定頁：使用者管理列表
+            const settingsList = document.getElementById('settings-user-list');
+            if (settingsList) {
+                settingsList.innerHTML = settings.users.map(u => {
+                    const isActive = u === settings.currentUser;
+                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
+                    const removeBtn = settings.users.length > 1
+                        ? `<button type="button" onclick="removeUser(${safeArg})" aria-label="移除使用者" class="ml-1 w-5 h-5 rounded-full bg-white/10 hover:bg-rose-500/80 text-slate-300 hover:text-white flex items-center justify-center text-xs transition-colors">×</button>`
+                        : '';
+                    return `
+                        <div class="inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full border text-xs font-semibold ${isActive ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-zinc-900 border-white/10 text-slate-200'}">
+                            <button type="button" onclick="selectActiveUser(${safeArg})" class="flex items-center gap-1">
+                                <span>👤</span>
+                                <span>${escapeHTML(u)}</span>
+                            </button>
+                            ${removeBtn}
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function selectActiveUser(name) {
+            if (!settings.users.includes(name)) return;
+            settings.currentUser = name;
+            saveSettings();
+            renderUserSelectors();
+            showToast(`已切換使用者：${name}`);
+        }
+
+        function addNewUser(rawName) {
+            const name = String(rawName || '').trim();
+            if (!name) {
+                showToast('請輸入使用者名稱');
+                return false;
+            }
+            if (settings.users.includes(name)) {
+                settings.currentUser = name;
+                saveSettings();
+                renderUserSelectors();
+                showToast(`已切換至既有使用者：${name}`);
+                return true;
+            }
+            settings.users.push(name);
+            settings.currentUser = name;
+            saveSettings();
+            renderUserSelectors();
+            showToast(`已新增並切換使用者：${name}`);
+            return true;
+        }
+
+        function removeUser(name) {
+            if (settings.users.length <= 1) {
+                showToast('至少需保留一位使用者');
+                return;
+            }
+            settings.users = settings.users.filter(u => u !== name);
+            if (settings.currentUser === name) {
+                settings.currentUser = settings.users[0];
+            }
+            if (historyUserFilter === name) historyUserFilter = 'all';
+            if (statsUserFilter === name) statsUserFilter = 'all';
+            saveSettings();
+            renderUserSelectors();
+            if (currentTab === 'history') renderHistory();
+            if (currentTab === 'stats') renderStats();
+            showToast(`已移除使用者：${name}`);
+        }
+
+        function openAddUserModal() {
+            const modal = document.getElementById('add-user-modal');
+            const input = document.getElementById('modal-new-user-input');
+            input.value = '';
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input.focus(), 80);
+        }
+
+        function closeAddUserModal() {
+            const modal = document.getElementById('add-user-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function submitAddUserModal() {
+            const input = document.getElementById('modal-new-user-input');
+            if (addNewUser(input.value)) {
+                closeAddUserModal();
+            }
+        }
+
+        function addUserFromSettings() {
+            const input = document.getElementById('settings-new-user-input');
+            if (addNewUser(input.value)) {
+                input.value = '';
+            }
+        }
+
+        function setHistoryUserFilter(user) {
+            historyUserFilter = user;
+            renderUserSelectors();
+            renderHistory();
+        }
+
+        function setStatsUserFilter(user) {
+            statsUserFilter = user;
+            renderUserSelectors();
+            renderStats();
+        }
+
+        // ==================== 重量單位與製作者設定 ====================
+        function setFormWeightUnit(unit) {
+            if (currentWeightUnit === unit) return;
+            const input = document.getElementById('input-weight');
+            const val = parseFloat(input.value) || 0;
+            // 切換時自動換算目前輸入數值，方便使用者無縫切換
+            if (val > 0) {
+                const converted = unit === 'lb' ? val * LB_PER_KG : val / LB_PER_KG;
+                input.value = Math.round(converted * 2) / 2;
+            }
+            currentWeightUnit = unit;
+            applyUnitUI();
+            updateWeightConvertHint();
+        }
+
+        function setDefaultUnit(unit) {
+            settings.defaultUnit = unit;
+            currentWeightUnit = unit;
+            saveSettings();
+            applyUnitUI();
+            updateWeightConvertHint();
+            if (currentTab === 'stats') renderStats();
+            showToast(`預設重量單位已設為 ${unit.toUpperCase()}`);
+        }
+
+        function applyUnitUI() {
+            const isKg = currentWeightUnit === 'kg';
+            document.getElementById('unit-kg-btn').className = isKg
+                ? 'py-1.5 rounded-lg text-xs font-bold transition-all bg-emerald-500 text-black'
+                : 'py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white';
+            document.getElementById('unit-lb-btn').className = !isKg
+                ? 'py-1.5 rounded-lg text-xs font-bold transition-all bg-emerald-500 text-black'
+                : 'py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white';
+            document.getElementById('input-weight-unit-label').textContent = currentWeightUnit;
+
+            const isPrefKg = settings.defaultUnit === 'kg';
+            document.getElementById('pref-unit-kg').className = isPrefKg
+                ? 'py-2.5 rounded-xl text-sm font-semibold transition-all bg-emerald-500 text-black'
+                : 'py-2.5 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-white';
+            document.getElementById('pref-unit-lb').className = !isPrefKg
+                ? 'py-2.5 rounded-xl text-sm font-semibold transition-all bg-emerald-500 text-black'
+                : 'py-2.5 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-white';
+        }
+
+        function updateWeightConvertHint() {
+            const val = parseFloat(document.getElementById('input-weight').value) || 0;
+            const hintEl = document.getElementById('weight-convert-hint');
+            if (currentWeightUnit === 'kg') {
+                hintEl.textContent = `≈ ${(val * LB_PER_KG).toFixed(1)} lb`;
+            } else {
+                hintEl.textContent = `≈ ${(val / LB_PER_KG).toFixed(1)} kg`;
+            }
+        }
+
+        function stepWeight(direction) {
+            const step = currentWeightUnit === 'kg' ? 2.5 : 5;
+            stepValue('input-weight', direction * step);
+            updateWeightConvertHint();
+        }
+
+        function updateCreatorName(val) {
+            const cleaned = val.trim();
+            settings.creatorName = cleaned || 'Me';
+            saveSettings();
+            applyCreatorNameUI(false);
+        }
+
+        function applyCreatorNameUI(syncInput = true) {
+            document.querySelectorAll('.creator-name-display').forEach(el => {
+                el.textContent = settings.creatorName;
+            });
+            if (syncInput) {
+                const input = document.getElementById('creator-name-input');
+                if (input) input.value = settings.creatorName;
+            }
+        }
+
+        // ==================== 紀錄表單操作 ====================
+        function setWorkoutMode(mode) {
+            currentMode = mode;
+            const isStrength = mode === 'strength';
+
+            document.getElementById('mode-strength-btn').className = isStrength
+                ? 'py-2.5 rounded-xl text-sm font-bold transition-all bg-emerald-500 text-black'
+                : 'py-2.5 rounded-xl text-sm font-bold transition-all text-slate-400 hover:text-white';
+            document.getElementById('mode-cardio-btn').className = !isStrength
+                ? 'py-2.5 rounded-xl text-sm font-bold transition-all bg-sky-500 text-black'
+                : 'py-2.5 rounded-xl text-sm font-bold transition-all text-slate-400 hover:text-white';
+
+            document.getElementById('strength-fields').classList.toggle('hidden', !isStrength);
+            document.getElementById('cardio-fields').classList.toggle('hidden', isStrength);
+            renderQuickTags();
+        }
+
+        function renderQuickTags() {
+            const container = document.getElementById('quick-tags');
+            const list = QUICK_EXERCISES[currentMode] || [];
+            container.innerHTML = list.map(name => `
+                <button type="button" onclick="selectQuickExercise('${name}')" class="shrink-0 px-3.5 py-1.5 rounded-full bg-zinc-800/90 hover:bg-zinc-700 active:scale-95 border border-white/10 text-xs font-semibold text-slate-200 transition-all">
+                    ${name}
+                </button>
+            `).join('');
+        }
+
+        function selectQuickExercise(name) {
+            const input = document.getElementById('input-name');
+            input.value = name;
+            input.focus();
+        }
+
+        function stepValue(inputId, delta) {
+            const input = document.getElementById(inputId);
+            const current = parseFloat(input.value) || 0;
+            const min = input.min !== '' ? parseFloat(input.min) : 0;
+            const next = Math.max(min, Math.round((current + delta) * 10) / 10);
+            input.value = next;
+        }
+
+        function saveWorkout() {
+            const nameInput = document.getElementById('input-name');
+            const name = nameInput.value.trim();
+
+            if (!name) {
+                showToast('請輸入運動項目名稱');
+                nameInput.focus();
+                return;
+            }
+
+            const entry = {
+                id: Date.now(),
+                date: getLocalDateString(new Date()),
+                user: settings.currentUser,
+                type: currentMode,
+                name: name
+            };
+
+            if (currentMode === 'strength') {
+                entry.weight = parseFloat(document.getElementById('input-weight').value) || 0;
+                entry.unit = currentWeightUnit;
+                entry.reps = parseInt(document.getElementById('input-reps').value, 10) || 1;
+                entry.sets = parseInt(document.getElementById('input-sets').value, 10) || 1;
+                entry.note = document.getElementById('input-strength-note').value.trim();
+            } else {
+                entry.duration = parseInt(document.getElementById('input-duration').value, 10) || 1;
+                entry.distance = parseFloat(document.getElementById('input-distance').value) || 0;
+                entry.note = document.getElementById('input-note').value.trim();
+            }
+
+            workouts.unshift(entry);
+            saveToStorage();
+            renderTodayList();
+
+            // 清空動作名稱與備註方便輸入下一筆
+            nameInput.value = '';
+            document.getElementById('input-strength-note').value = '';
+            document.getElementById('input-note').value = '';
+            showToast(`已儲存：${entry.name}（${entry.user}）`);
+        }
+
+        function deleteWorkout(id) {
+            workouts = workouts.filter(w => w.id !== id);
+            saveToStorage();
+            renderTodayList();
+            if (currentTab === 'history') renderHistory();
+            if (currentTab === 'stats') renderStats();
+            showToast('已刪除該筆紀錄');
+        }
+
+        // ==================== 卡片渲染 ====================
+        function createWorkoutCardHTML(item) {
+            const isStrength = item.type === 'strength';
+            const badgeClass = isStrength
+                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                : 'bg-sky-500/15 text-sky-400 border-sky-500/30';
+            const badgeText = isStrength ? '重訓' : '有氧';
+
+            let detailHTML = '';
+            if (isStrength) {
+                const unit = item.unit || 'kg';
+                const vol = Math.round((item.weight || 0) * (item.reps || 0) * (item.sets || 0));
+                const noteStr = item.note ? `<p class="text-xs text-slate-400 mt-1">${escapeHTML(item.note)}</p>` : '';
+                detailHTML = `
+                    <p class="text-sm text-slate-300 mt-1 tabular-nums">
+                        <span class="font-bold text-white">${item.weight}</span> <span class="text-emerald-400 font-semibold">${unit}</span> × 
+                        <span class="font-bold text-white">${item.reps}</span> 次 × 
+                        <span class="font-bold text-white">${item.sets}</span> 組
+                        <span class="text-xs text-slate-500 ml-1.5">(${vol.toLocaleString()} ${unit})</span>
+                    </p>
+                    ${noteStr}
+                `;
+            } else {
+                const distStr = item.distance > 0 ? ` · <span class="font-bold text-white">${item.distance}</span> km` : '';
+                const noteStr = item.note ? `<p class="text-xs text-slate-400 mt-1">${escapeHTML(item.note)}</p>` : '';
+                detailHTML = `
+                    <p class="text-sm text-slate-300 mt-1 tabular-nums">
+                        <span class="font-bold text-white">${item.duration}</span> 分鐘${distStr}
+                    </p>
+                    ${noteStr}
+                `;
+            }
+
+            return `
+                <div class="glass-card rounded-2xl p-4 flex items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${badgeClass}">${badgeText}</span>
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-zinc-800 text-slate-300 border border-white/10">👤 ${escapeHTML(getWorkoutUser(item))}</span>
+                            <h4 class="text-base font-bold text-white truncate">${escapeHTML(item.name)}</h4>
+                        </div>
+                        ${detailHTML}
+                    </div>
+                    <button type="button" onclick="deleteWorkout(${item.id})" aria-label="刪除此紀錄" class="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 active:scale-90 transition-all shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                        </svg>
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderTodayList() {
+            const todayStr = getLocalDateString(new Date());
+            const todayItems = workouts.filter(w => w.date === todayStr);
+            document.getElementById('today-count-badge').textContent = `${todayItems.length} 筆`;
+
+            const container = document.getElementById('today-list');
+            if (todayItems.length === 0) {
+                container.innerHTML = `
+                    <div class="glass-card rounded-2xl p-6 text-center">
+                        <p class="text-sm text-slate-400">今天還沒有運動紀錄，開始第一組吧！💪</p>
+                    </div>
+                `;
+                return;
+            }
+            container.innerHTML = todayItems.map(createWorkoutCardHTML).join('');
+        }
+
+        // ==================== 歷史紀錄 ====================
+        function setHistoryFilter(filter) {
+            historyFilter = filter;
+            ['all', 'strength', 'cardio'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                if (f === filter) {
+                    btn.className = 'py-2 rounded-xl text-xs font-bold transition-all bg-emerald-500 text-black';
+                } else {
+                    btn.className = 'py-2 rounded-xl text-xs font-bold transition-all text-slate-400 hover:text-white';
+                }
+            });
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            const filtered = workouts.filter(w => {
+                const matchType = historyFilter === 'all' || w.type === historyFilter;
+                const matchUser = historyUserFilter === 'all' || getWorkoutUser(w) === historyUserFilter;
+                return matchType && matchUser;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-8 text-center">
+                        <p class="text-sm text-slate-400">目前沒有符合條件的歷史紀錄。</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // 依日期分組（由新到舊）
+            const grouped = {};
+            filtered.forEach(item => {
+                if (!grouped[item.date]) grouped[item.date] = [];
+                grouped[item.date].push(item);
+            });
+
+            const sortedDates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+            const todayStr = getLocalDateString(new Date());
+
+            container.innerHTML = sortedDates.map(date => {
+                const label = date === todayStr ? `${date} · 今天` : date;
+                const cards = grouped[date].map(createWorkoutCardHTML).join('');
+                return `
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between px-1">
+                            <h3 class="text-xs font-bold text-emerald-400 tracking-wider">${label}</h3>
+                            <span class="text-xs text-slate-500">${grouped[date].length} 筆</span>
+                        </div>
+                        <div class="space-y-2.5">${cards}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== 統計與圖表 ====================
+        function calculateStreak(list) {
+            const datesSet = new Set(list.map(w => w.date));
+            if (datesSet.size === 0) return 0;
+
+            let streak = 0;
+            const cursor = new Date();
+            // 若今天還沒運動，從昨天開始往回算連續天數
+            if (!datesSet.has(getLocalDateString(cursor))) {
+                cursor.setDate(cursor.getDate() - 1);
+            }
+            while (datesSet.has(getLocalDateString(cursor))) {
+                streak++;
+                cursor.setDate(cursor.getDate() - 1);
+            }
+            return streak;
+        }
+
+        function renderStats() {
+            const targetWorkouts = statsUserFilter === 'all'
+                ? workouts
+                : workouts.filter(w => getWorkoutUser(w) === statsUserFilter);
+
+            const now = new Date();
+            // 本週起始日（週一）
+            const startOfWeek = new Date(now);
+            const dayOfWeek = now.getDay() === 0 ? 7 : now.getDay();
+            startOfWeek.setDate(now.getDate() - dayOfWeek + 1);
+            const weekStartStr = getLocalDateString(startOfWeek);
+
+            let weekCount = 0;
+            let totalVolumeKg = 0;
+
+            targetWorkouts.forEach(w => {
+                if (w.date >= weekStartStr) weekCount++;
+                if (w.type === 'strength') {
+                    const unit = w.unit || 'kg';
+                    const weightInKg = unit === 'lb' ? (w.weight || 0) / LB_PER_KG : (w.weight || 0);
+                    totalVolumeKg += weightInKg * (w.reps || 0) * (w.sets || 0);
+                }
+            });
+
+            const prefUnit = settings.defaultUnit;
+            const displayVolume = prefUnit === 'lb' ? totalVolumeKg * LB_PER_KG : totalVolumeKg;
+            const altUnit = prefUnit === 'lb' ? 'kg' : 'lb';
+            const altVolume = prefUnit === 'lb' ? totalVolumeKg : totalVolumeKg * LB_PER_KG;
+
+            document.getElementById('stat-week-count').textContent = weekCount;
+            document.getElementById('stat-streak-days').textContent = calculateStreak(targetWorkouts);
+            document.getElementById('stat-total-volume').textContent = Math.round(displayVolume).toLocaleString();
+            document.getElementById('stat-volume-unit').textContent = prefUnit;
+            document.getElementById('stat-volume-convert-hint').textContent = `≈ ${Math.round(altVolume).toLocaleString()} ${altUnit}`;
+
+            renderTrendChart(targetWorkouts);
+            renderWeeklyChart(targetWorkouts);
+        }
+
+        // ==================== 成長趨勢折線圖 ====================
+        function setTrendMetric(metric) {
+            trendMetric = metric;
+            const isWeight = metric === 'maxWeight';
+            document.getElementById('trend-metric-weight').className = isWeight
+                ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all bg-emerald-500 text-black'
+                : 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all text-slate-400 hover:text-white';
+            document.getElementById('trend-metric-volume').className = !isWeight
+                ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all bg-emerald-500 text-black'
+                : 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all text-slate-400 hover:text-white';
+            renderStats();
+        }
+
+        function selectTrendExercise(name) {
+            trendSelectedExercise = name;
+            trendSelectedIndex = -1;
+            renderStats();
+        }
+
+        function convertWeightToPref(weight, unit) {
+            const w = parseFloat(weight) || 0;
+            const srcUnit = unit === 'lb' ? 'lb' : 'kg';
+            const dstUnit = settings.defaultUnit;
+            if (srcUnit === dstUnit) return w;
+            return dstUnit === 'lb' ? w * LB_PER_KG : w / LB_PER_KG;
+        }
+
+        function renderTrendChart(targetWorkouts) {
+            const pillsContainer = document.getElementById('trend-exercise-pills');
+            const chartContainer = document.getElementById('trend-line-chart');
+            const detailBox = document.getElementById('trend-point-detail');
+            const prEl = document.getElementById('trend-kpi-pr');
+            const latestEl = document.getElementById('trend-kpi-latest');
+            const growthEl = document.getElementById('trend-kpi-growth');
+
+            const strengthLogs = targetWorkouts.filter(w => w.type === 'strength' && w.name);
+            if (strengthLogs.length === 0) {
+                pillsContainer.innerHTML = '';
+                prEl.textContent = '--';
+                latestEl.textContent = '--';
+                growthEl.textContent = '--';
+                growthEl.className = 'text-sm font-bold text-slate-400 mt-0.5 tabular-nums';
+                detailBox.classList.add('hidden');
+                chartContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">目前尚無重訓紀錄，新增幾筆後就能看到成長曲線！📈</p>`;
+                trendPointsCache = [];
+                return;
+            }
+
+            // 統計各動作出現次數並依頻率排序
+            const freqMap = {};
+            strengthLogs.forEach(w => {
+                freqMap[w.name] = (freqMap[w.name] || 0) + 1;
+            });
+            const exerciseList = Object.keys(freqMap).sort((a, b) => freqMap[b] - freqMap[a]);
+
+            if (!trendSelectedExercise || !exerciseList.includes(trendSelectedExercise)) {
+                trendSelectedExercise = exerciseList[0];
+            }
+
+            // 渲染動作快選膠囊
+            pillsContainer.innerHTML = exerciseList.map(ex => {
+                const active = ex === trendSelectedExercise;
+                const cls = active
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
+                    : 'bg-zinc-900/90 text-slate-400 border-white/10 hover:text-white';
+                const safeArg = JSON.stringify(ex).replace(/"/g, '&quot;');
+                return `
+                    <button type="button" onclick="selectTrendExercise(${safeArg})" class="shrink-0 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all active:scale-95 ${cls}">
+                        ${escapeHTML(ex)}
+                    </button>
+                `;
+            }).join('');
+
+            // 依日期彙整該動作的最大重量與總訓練量
+            const unit = settings.defaultUnit;
+            const byDate = {};
+            strengthLogs.filter(w => w.name === trendSelectedExercise).forEach(w => {
+                const convertedW = convertWeightToPref(w.weight, w.unit);
+                const reps = parseInt(w.reps, 10) || 0;
+                const sets = parseInt(w.sets, 10) || 1;
+                const vol = convertedW * reps * sets;
+
+                if (!byDate[w.date]) {
+                    byDate[w.date] = { date: w.date, maxWeight: convertedW, volume: vol, totalSets: sets };
+                } else {
+                    byDate[w.date].maxWeight = Math.max(byDate[w.date].maxWeight, convertedW);
+                    byDate[w.date].volume += vol;
+                    byDate[w.date].totalSets += sets;
+                }
+            });
+
+            const points = Object.values(byDate)
+                .sort((a, b) => a.date.localeCompare(b.date))
+                .map(p => ({
+                    date: p.date,
+                    shortDate: p.date.slice(5).replace('-', '/'),
+                    value: trendMetric === 'maxWeight'
+                        ? Math.round(p.maxWeight * 10) / 10
+                        : Math.round(p.volume),
+                    totalSets: p.totalSets
+                }));
+
+            trendPointsCache = points;
+            if (trendSelectedIndex < 0 || trendSelectedIndex >= points.length) {
+                trendSelectedIndex = points.length - 1;
+            }
+
+            // 更新 PR、最近一次與成長幅度
+            const values = points.map(p => p.value);
+            const prVal = Math.max(...values);
+            const firstVal = values[0];
+            const latestVal = values[values.length - 1];
+            const diff = Math.round((latestVal - firstVal) * 10) / 10;
+
+            prEl.textContent = `${prVal.toLocaleString()} ${unit}`;
+            latestEl.textContent = `${latestVal.toLocaleString()} ${unit}`;
+
+            if (points.length < 2) {
+                growthEl.textContent = '首次紀錄';
+                growthEl.className = 'text-sm font-bold text-slate-400 mt-0.5 tabular-nums';
+            } else if (diff > 0) {
+                const pct = firstVal > 0 ? ` (+${Math.round((diff / firstVal) * 100)}%)` : '';
+                growthEl.textContent = `+${diff.toLocaleString()} ${unit}${pct}`;
+                growthEl.className = 'text-sm font-bold text-emerald-400 mt-0.5 tabular-nums';
+            } else if (diff < 0) {
+                growthEl.textContent = `${diff.toLocaleString()} ${unit}`;
+                growthEl.className = 'text-sm font-bold text-rose-400 mt-0.5 tabular-nums';
+            } else {
+                growthEl.textContent = `持平 (0 ${unit})`;
+                growthEl.className = 'text-sm font-bold text-amber-300 mt-0.5 tabular-nums';
+            }
+
+            // 繪製響應式 SVG 折線圖
+            const svgW = 340;
+            const svgH = 176;
+            const padL = 38;
+            const padR = 16;
+            const padT = 18;
+            const padB = 28;
+            const plotW = svgW - padL - padR;
+            const plotH = svgH - padT - padB;
+
+            const minVal = Math.min(...values);
+            const maxVal = Math.max(...values);
+            const range = maxVal - minVal;
+            const yMin = range === 0 ? Math.max(0, minVal * 0.8) : Math.max(0, minVal - range * 0.15);
+            const yMax = range === 0 ? (maxVal === 0 ? 10 : maxVal * 1.2) : maxVal + range * 0.15;
+            const ySpan = Math.max(1, yMax - yMin);
+
+            const coords = points.map((p, idx) => {
+                const x = points.length === 1
+                    ? padL + plotW / 2
+                    : padL + (idx / (points.length - 1)) * plotW;
+                const y = padT + plotH - ((p.value - yMin) / ySpan) * plotH;
+                return { ...p, x, y, idx };
+            });
+
+            // Y 軸 3 條參考線（最大、中間、最小）
+            const gridLines = [0, 0.5, 1].map(ratio => {
+                const y = padT + ratio * plotH;
+                const val = Math.round((yMax - ratio * ySpan) * 10) / 10;
+                return `
+                    <line x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3" />
+                    <text x="${padL - 6}" y="${y + 3}" text-anchor="end" fill="#71717a" font-size="9" font-weight="600">${val}</text>
+                `;
+            }).join('');
+
+            // 折線路徑與漸層填色區域
+            let lineAndArea = '';
+            if (coords.length > 1) {
+                const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+                const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+                lineAndArea = `
+                    <path d="${areaPath}" fill="url(#trendAreaGrad)" />
+                    <path d="${linePath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                `;
+            }
+
+            // X 軸日期標籤（資料多時自動抽樣避免重疊）
+            const labelStep = coords.length > 6 ? Math.ceil(coords.length / 5) : 1;
+            const xLabels = coords.map((c, i) => {
+                if (i !== 0 && i !== coords.length - 1 && i % labelStep !== 0) return '';
+                const isSelected = i === trendSelectedIndex;
+                return `<text x="${c.x.toFixed(1)}" y="${svgH - 8}" text-anchor="middle" fill="${isSelected ? '#34d399' : '#71717a'}" font-size="9" font-weight="${isSelected ? '700' : '500'}">${c.shortDate}</text>`;
+            }).join('');
+
+            // 互動節點（含放大觸控感應區）
+            const dots = coords.map(c => {
+                const isSelected = c.idx === trendSelectedIndex;
+                return `
+                    <g onclick="selectTrendPoint(${c.idx})" class="cursor-pointer">
+                        ${isSelected ? `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="8" fill="rgba(52, 211, 153, 0.22)" />` : ''}
+                        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${isSelected ? 4.5 : 3.5}" fill="${isSelected ? '#34d399' : '#18181b'}" stroke="#34d399" stroke-width="2" />
+                        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="14" fill="transparent" />
+                    </g>
+                `;
+            }).join('');
+
+            const singleHint = coords.length === 1
+                ? `<text x="${svgW / 2}" y="${padT + 10}" text-anchor="middle" fill="#a1a1aa" font-size="10">再紀錄一次同動作即可連成成長曲線</text>`
+                : '';
+
+            chartContainer.innerHTML = `
+                <svg viewBox="0 0 ${svgW} ${svgH}" class="w-full h-44 overflow-visible select-none">
+                    <defs>
+                        <linearGradient id="trendAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#34d399" stop-opacity="0.32" />
+                            <stop offset="100%" stop-color="#34d399" stop-opacity="0.0" />
+                        </linearGradient>
+                    </defs>
+                    ${gridLines}
+                    ${lineAndArea}
+                    ${xLabels}
+                    ${dots}
+                    ${singleHint}
+                </svg>
+            `;
+
+            updateTrendDetailBar();
+        }
+
+        function selectTrendPoint(idx) {
+            if (idx < 0 || idx >= trendPointsCache.length) return;
+            trendSelectedIndex = idx;
+            const targetWorkouts = statsUserFilter === 'all'
+                ? workouts
+                : workouts.filter(w => getWorkoutUser(w) === statsUserFilter);
+            renderTrendChart(targetWorkouts);
+        }
+
+        function updateTrendDetailBar() {
+            const detailBox = document.getElementById('trend-point-detail');
+            const p = trendPointsCache[trendSelectedIndex];
+            if (!p) {
+                detailBox.classList.add('hidden');
+                return;
+            }
+            const metricLabel = trendMetric === 'maxWeight' ? '最大重量' : '當日訓練量';
+            document.getElementById('trend-detail-date').textContent = `📅 ${p.date}（共 ${p.totalSets} 組）`;
+            document.getElementById('trend-detail-value').textContent = `${metricLabel}：${p.value.toLocaleString()} ${settings.defaultUnit}`;
+            detailBox.classList.remove('hidden');
+        }
+
+        function renderWeeklyChart(targetWorkouts) {
+            const container = document.getElementById('weekly-chart');
+            const days = [];
+            const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                const dateStr = getLocalDateString(d);
+                const count = targetWorkouts.filter(w => w.date === dateStr).length;
+                days.push({
+                    label: i === 0 ? '今' : weekdays[d.getDay()],
+                    count: count,
+                    isToday: i === 0
+                });
+            }
+
+            const maxCount = Math.max(1, ...days.map(d => d.count));
+
+            container.innerHTML = days.map(day => {
+                const heightPct = day.count > 0 ? Math.max(14, Math.round((day.count / maxCount) * 100)) : 6;
+                const barColor = day.count > 0
+                    ? (day.isToday ? 'bg-gradient-to-t from-emerald-500 to-teal-300' : 'bg-emerald-500/70')
+                    : 'bg-zinc-800';
+                const labelColor = day.isToday ? 'text-emerald-400 font-bold' : 'text-slate-500';
+
+                return `
+                    <div class="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
+                        <span class="text-[11px] font-semibold tabular-nums ${day.count > 0 ? 'text-slate-200' : 'text-zinc-600'}">${day.count}</span>
+                        <div class="w-full max-w-[28px] flex-1 flex items-end">
+                            <div class="w-full rounded-t-xl transition-all duration-500 ${barColor}" style="height: ${heightPct}%;"></div>
+                        </div>
+                        <span class="text-[11px] ${labelColor}">${day.label}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== 組間休息計時器 ====================
+        function setTimerPreset(seconds) {
+            stopTimer();
+            timerTotalSeconds = seconds;
+            timerRemaining = seconds;
+            updateTimerUI();
+        }
+
+        function toggleTimer() {
+            if (isTimerRunning) {
+                stopTimer();
+            } else {
+                if (timerRemaining <= 0) {
+                    timerRemaining = timerTotalSeconds;
+                }
+                isTimerRunning = true;
+                updateTimerUI();
+                timerInterval = setInterval(() => {
+                    timerRemaining--;
+                    updateTimerUI();
+                    if (timerRemaining <= 0) {
+                        stopTimer();
+                        playBeepSound();
+                        showToast('休息結束，準備下一組！💪');
+                    }
+                }, 1000);
+            }
+        }
+
+        function stopTimer() {
+            isTimerRunning = false;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            updateTimerUI();
+        }
+
+        function resetTimer() {
+            stopTimer();
+            timerRemaining = timerTotalSeconds;
+            updateTimerUI();
+        }
+
+        function updateTimerUI() {
+            const mins = String(Math.floor(timerRemaining / 60)).padStart(2, '0');
+            const secs = String(timerRemaining % 60).padStart(2, '0');
+            document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+
+            const btn = document.getElementById('timer-toggle-btn');
+            const dot = document.getElementById('timer-status-dot');
+            if (isTimerRunning) {
+                btn.textContent = '暫停';
+                btn.className = 'px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-95 text-black text-sm font-bold transition-all';
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+            } else {
+                btn.textContent = '開始';
+                btn.className = 'px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-black text-sm font-bold transition-all';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+            }
+
+            const pct = timerTotalSeconds > 0 ? Math.max(0, (timerRemaining / timerTotalSeconds) * 100) : 0;
+            document.getElementById('timer-progress').style.width = `${pct}%`;
+        }
+
+        // 使用 Web Audio API 產生提示音（免外部音效檔）
+        function playBeepSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                [0, 0.22].forEach(delay => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, ctx.currentTime + delay);
+                    gain.gain.setValueAtTime(0.15, ctx.currentTime + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.18);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + delay);
+                    osc.stop(ctx.currentTime + delay + 0.18);
+                });
+            } catch (err) {
+                // 忽略瀏覽器音效權限限制
+            }
+        }
+
+        // ==================== 資料備份、還原與清除 ====================
+        function exportData() {
+            try {
+                const payload = {
+                    version: 1,
+                    exportedAt: new Date().toISOString(),
+                    settings: settings,
+                    workouts: workouts
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `workout-backup-${getLocalDateString()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('備份檔案已匯出');
+            } catch (err) {
+                showToast('匯出失敗，請重試');
+            }
+        }
+
+        function importData(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const importedWorkouts = Array.isArray(parsed) ? parsed : parsed.workouts;
+                    if (!Array.isArray(importedWorkouts)) {
+                        throw new Error('格式錯誤');
+                    }
+                    workouts = importedWorkouts;
+                    if (parsed.settings) {
+                        settings.defaultUnit = parsed.settings.defaultUnit === 'lb' ? 'lb' : 'kg';
+                        if (parsed.settings.creatorName) {
+                            settings.creatorName = parsed.settings.creatorName;
+                        }
+                        if (Array.isArray(parsed.settings.users) && parsed.settings.users.length > 0) {
+                            settings.users = parsed.settings.users;
+                        }
+                        if (parsed.settings.currentUser && settings.users.includes(parsed.settings.currentUser)) {
+                            settings.currentUser = parsed.settings.currentUser;
+                        } else {
+                            settings.currentUser = settings.users[0];
+                        }
+                        currentWeightUnit = settings.defaultUnit;
+                        saveSettings();
+                        applyUnitUI();
+                        applyCreatorNameUI();
+                        renderUserSelectors();
+                    }
+                    saveToStorage();
+                    renderTodayList();
+                    if (currentTab === 'history') renderHistory();
+                    if (currentTab === 'stats') renderStats();
+                    showToast(`成功匯入 ${workouts.length} 筆紀錄`);
+                } catch (err) {
+                    showToast('檔案格式不正確，無法匯入');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function openClearModal() {
+            const modal = document.getElementById('clear-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeClearModal() {
+            const modal = document.getElementById('clear-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function executeClearAll() {
+            workouts = [];
+            localStorage.setItem(INIT_FLAG_KEY, '1');
+            saveToStorage();
+            renderTodayList();
+            if (currentTab === 'history') renderHistory();
+            if (currentTab === 'stats') renderStats();
+            closeClearModal();
+            showToast('已清除所有運動紀錄');
+        }
+
+        // ==================== Toast 提示 ====================
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-[-10px]');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2400);
+        }
+    </script>
+</body>
+</html>
