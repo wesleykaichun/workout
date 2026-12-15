@@ -698,6 +698,19 @@
                 </div>
                 <div class="grid grid-cols-2 gap-2.5">
                     <div>
+                        <label for="edit-weight" class="block text-xs font-medium text-slate-400 mb-1">重量</label>
+                        <input id="edit-weight" type="number" step="0.5" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-sm font-bold tabular-nums focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">單位</label>
+                        <div class="p-1 rounded-xl bg-zinc-900 border border-white/10 grid grid-cols-2 gap-1 h-[42px]">
+                            <button type="button" id="edit-unit-kg-btn" onclick="setEditWeightUnit('kg')" class="rounded-lg text-xs font-bold transition-all bg-emerald-500 text-black">kg</button>
+                            <button type="button" id="edit-unit-lb-btn" onclick="setEditWeightUnit('lb')" class="rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white">lb</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
                         <label for="edit-reps" class="block text-xs font-medium text-slate-400 mb-1">次數 (reps)</label>
                         <input id="edit-reps" type="number" min="1" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-sm font-bold tabular-nums focus:outline-none focus:border-emerald-500">
                     </div>
@@ -962,6 +975,341 @@
                 console.error('讀取紀錄失敗:', err);
                 workouts = [];
             }
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(workouts));
+            } catch (err) {
+                showToast('儲存空間不足，無法寫入');
+            }
+        }
+
+        // ==================== 分頁切換 ====================
+        function switchTab(tab) {
+            currentTab = tab;
+            const titles = { log: '紀錄運動', history: '歷史紀錄', stats: '統計分析', settings: '設定與關於' };
+            document.getElementById('header-title').textContent = titles[tab];
+
+            ['log', 'history', 'stats', 'settings'].forEach(t => {
+                const panel = document.getElementById(`tab-${t}`);
+                const nav = document.getElementById(`nav-${t}`);
+                if (t === tab) {
+                    panel.classList.remove('hidden');
+                    nav.classList.remove('text-slate-500');
+                    nav.classList.add('text-emerald-400');
+                } else {
+                    panel.classList.add('hidden');
+                    nav.classList.remove('text-emerald-400');
+                    nav.classList.add('text-slate-500');
+                }
+            });
+
+            if (tab === 'history') {
+                renderMuscleGroupSelectors();
+                renderHistory();
+            }
+            if (tab === 'stats') renderStats();
+            if (tab === 'log') renderTodayList();
+            if (tab === 'settings') renderUserSelectors();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==================== 多使用者管理與切換 ====================
+        function getWorkoutUser(item) {
+            return item.user || settings.users[0] || '我';
+        }
+
+        function ensureUserColors() {
+            if (!settings.userColors || typeof settings.userColors !== 'object') {
+                settings.userColors = {};
+            }
+            let changed = false;
+            settings.users.forEach((u, idx) => {
+                const exists = USER_COLOR_PALETTE.some(c => c.id === settings.userColors[u]);
+                if (!exists) {
+                    settings.userColors[u] = USER_COLOR_PALETTE[idx % USER_COLOR_PALETTE.length].id;
+                    changed = true;
+                }
+            });
+            if (changed) saveSettings();
+        }
+
+        function getNextUnusedColorId() {
+            const usedIds = new Set(settings.users.map(u => settings.userColors[u]));
+            const unused = USER_COLOR_PALETTE.find(c => !usedIds.has(c.id));
+            return unused ? unused.id : USER_COLOR_PALETTE[settings.users.length % USER_COLOR_PALETTE.length].id;
+        }
+
+        function getUserColor(name) {
+            const colorId = settings.userColors && settings.userColors[name];
+            if (colorId) {
+                const found = USER_COLOR_PALETTE.find(c => c.id === colorId);
+                if (found) return found;
+            }
+            const idx = settings.users.indexOf(name);
+            if (idx >= 0) {
+                return USER_COLOR_PALETTE[idx % USER_COLOR_PALETTE.length];
+            }
+            let hash = 0;
+            const str = String(name || '');
+            for (let i = 0; i < str.length; i++) {
+                hash = (hash * 31 + str.charCodeAt(i)) % USER_COLOR_PALETTE.length;
+            }
+            return USER_COLOR_PALETTE[Math.abs(hash) % USER_COLOR_PALETTE.length];
+        }
+
+        function cycleUserColor(name) {
+            const current = getUserColor(name);
+            const curIdx = USER_COLOR_PALETTE.findIndex(c => c.id === current.id);
+            const nextColor = USER_COLOR_PALETTE[(curIdx + 1) % USER_COLOR_PALETTE.length];
+            settings.userColors[name] = nextColor.id;
+            saveSettings();
+            renderUserSelectors();
+            renderTodayList();
+            renderLastRecordHint();
+            if (currentTab === 'history') renderHistory();
+            if (currentTab === 'stats') renderStats();
+            showToast(`${name} 的代表色已改為「${nextColor.name}」`);
+        }
+
+        function renderModalColorPicker() {
+            const container = document.getElementById('modal-user-color-picker');
+            if (!container) return;
+            container.innerHTML = USER_COLOR_PALETTE.map(c => {
+                const active = c.id === modalSelectedColorId;
+                return `
+                    <button type="button" onclick="selectModalColor('${c.id}')" title="${c.name}" aria-label="${c.name}"
+                        class="w-7 h-7 rounded-full transition-all active:scale-90 flex items-center justify-center ${active ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-zinc-900' : 'opacity-75 hover:opacity-100'}"
+                        style="background-color: ${c.hex};">
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectModalColor(colorId) {
+            modalSelectedColorId = colorId;
+            renderModalColorPicker();
+        }
+
+        function renderUserSelectors() {
+            const activeColor = getUserColor(settings.currentUser);
+            const headerName = document.getElementById('header-user-name');
+            const headerBtn = document.getElementById('header-user-btn');
+            const headerDot = document.getElementById('header-user-dot');
+            if (headerName) headerName.textContent = settings.currentUser;
+            if (headerBtn) {
+                headerBtn.style.backgroundColor = activeColor.bg;
+                headerBtn.style.borderColor = activeColor.border;
+                headerBtn.style.color = activeColor.hex;
+            }
+            if (headerDot) {
+                headerDot.style.backgroundColor = activeColor.hex;
+            }
+
+            // 1. 紀錄頁：使用者選擇列
+            const logPills = document.getElementById('log-user-pills');
+            if (logPills) {
+                logPills.innerHTML = settings.users.map(u => {
+                    const active = u === settings.currentUser;
+                    const c = getUserColor(u);
+                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
+                    const pillStyle = active
+                        ? `background-color: ${c.solid}; color: ${c.text}; border-color: ${c.hex};`
+                        : `background-color: ${c.bg}; color: ${c.hex}; border-color: ${c.border};`;
+                    const dotStyle = active
+                        ? `background-color: ${c.text}; opacity: 0.75;`
+                        : `background-color: ${c.hex};`;
+                    return `
+                        <button type="button" onclick="selectActiveUser(${safeArg})" style="${pillStyle}" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full" style="${dotStyle}"></span>
+                            <span>${escapeHTML(u)}</span>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            // 2. 歷史頁：使用者篩選列
+            const histPills = document.getElementById('history-user-pills');
+            if (histPills) {
+                const options = ['all', ...settings.users];
+                histPills.innerHTML = options.map(u => {
+                    const active = u === historyUserFilter;
+                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
+                    if (u === 'all') {
+                        const cls = active
+                            ? 'bg-white text-black border-white'
+                            : 'bg-zinc-900/90 text-slate-300 border-white/10 hover:bg-zinc-800';
+                        return `
+                            <button type="button" onclick="setHistoryUserFilter(${safeArg})" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 ${cls}">
+                                全部使用者
+                            </button>
+                        `;
+                    }
+                    const c = getUserColor(u);
+                    const pillStyle = active
+                        ? `background-color: ${c.solid}; color: ${c.text}; border-color: ${c.hex};`
+                        : `background-color: ${c.bg}; color: ${c.hex}; border-color: ${c.border};`;
+                    const dotStyle = active
+                        ? `background-color: ${c.text}; opacity: 0.75;`
+                        : `background-color: ${c.hex};`;
+                    return `
+                        <button type="button" onclick="setHistoryUserFilter(${safeArg})" style="${pillStyle}" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full" style="${dotStyle}"></span>
+                            <span>${escapeHTML(u)}</span>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            // 3. 統計頁：使用者篩選列
+            const statsPills = document.getElementById('stats-user-pills');
+            if (statsPills) {
+                const options = ['all', ...settings.users];
+                statsPills.innerHTML = options.map(u => {
+                    const active = u === statsUserFilter;
+                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
+                    if (u === 'all') {
+                        const cls = active
+                            ? 'bg-white text-black border-white'
+                            : 'bg-zinc-900/90 text-slate-300 border-white/10 hover:bg-zinc-800';
+                        return `
+                            <button type="button" onclick="setStatsUserFilter(${safeArg})" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 ${cls}">
+                                全部使用者
+                            </button>
+                        `;
+                    }
+                    const c = getUserColor(u);
+                    const pillStyle = active
+                        ? `background-color: ${c.solid}; color: ${c.text}; border-color: ${c.hex};`
+                        : `background-color: ${c.bg}; color: ${c.hex}; border-color: ${c.border};`;
+                    const dotStyle = active
+                        ? `background-color: ${c.text}; opacity: 0.75;`
+                        : `background-color: ${c.hex};`;
+                    return `
+                        <button type="button" onclick="setStatsUserFilter(${safeArg})" style="${pillStyle}" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full" style="${dotStyle}"></span>
+                            <span>${escapeHTML(u)}</span>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            // 4. 設定頁：使用者管理列表（點擊色點可切換代表色）
+            const settingsList = document.getElementById('settings-user-list');
+            if (settingsList) {
+                settingsList.innerHTML = settings.users.map(u => {
+                    const isActive = u === settings.currentUser;
+                    const c = getUserColor(u);
+                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
+                    const removeBtn = settings.users.length > 1
+                        ? `<button type="button" onclick="removeUser(${safeArg})" aria-label="移除使用者" class="ml-0.5 w-5 h-5 rounded-full bg-white/10 hover:bg-rose-500/80 text-slate-300 hover:text-white flex items-center justify-center text-xs transition-colors">×</button>`
+                        : '';
+                    return `
+                        <div class="inline-flex items-center gap-1.5 pl-2 pr-2 py-1.5 rounded-full border text-xs font-semibold transition-all"
+                            style="background-color: ${isActive ? c.bg : 'rgba(24,24,27,0.9)'}; border-color: ${isActive ? c.border : 'rgba(255,255,255,0.1)'}; color: ${isActive ? c.hex : '#e2e8f0'};">
+                            <button type="button" onclick="cycleUserColor(${safeArg})" title="點擊更換顏色" aria-label="更換代表色"
+                                class="w-4 h-4 rounded-full shrink-0 ring-1 ring-white/30 active:scale-90 transition-transform"
+                                style="background-color: ${c.hex};">
+                            </button>
+                            <button type="button" onclick="selectActiveUser(${safeArg})" class="flex items-center gap-1 pr-0.5">
+                                <span>${escapeHTML(u)}</span>
+                            </button>
+                            ${removeBtn}
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function selectActiveUser(name) {
+            if (!settings.users.includes(name)) return;
+            settings.currentUser = name;
+            saveSettings();
+            renderUserSelectors();
+            renderLastRecordHint();
+            showToast(`已切換使用者：${name}`);
+        }
+
+        function addNewUser(rawName, preferredColorId = null) {
+            const name = String(rawName || '').trim();
+            if (!name) {
+                showToast('請輸入使用者名稱');
+                return false;
+            }
+            if (settings.users.includes(name)) {
+                settings.currentUser = name;
+                saveSettings();
+                renderUserSelectors();
+                renderLastRecordHint();
+                showToast(`已切換至現有使用者：${name}`);
+                return true;
+            }
+            settings.users.push(name);
+            settings.userColors[name] = preferredColorId || getNextUnusedColorId();
+            settings.currentUser = name;
+            saveSettings();
+            renderUserSelectors();
+            renderLastRecordHint();
+            showToast(`已新增並切換使用者：${name}`);
+            return true;
+        }
+
+        function removeUser(name) {
+            if (settings.users.length <= 1) {
+                showToast('至少需要保留一位使用者');
+                return;
+            }
+            settings.users = settings.users.filter(u => u !== name);
+            delete settings.userColors[name];
+            if (settings.currentUser === name) {
+                settings.currentUser = settings.users[0];
+            }
+            if (historyUserFilter === name) historyUserFilter = 'all';
+            if (statsUserFilter === name) statsUserFilter = 'all';
+            saveSettings();
+            renderUserSelectors();
+            renderLastRecordHint();
+            if (currentTab === 'history') renderHistory();
+            if (currentTab === 'stats') renderStats();
+            showToast(`已移除使用者：${name}`);
+        }
+
+        function openAddUserModal() {
+            modalSelectedColorId = getNextUnusedColorId();
+            renderModalColorPicker();
+            const input = document.getElementById('modal-new-user-input');
+            input.value = '';
+            const modal = document.getElementById('add-user-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input.focus(), 60);
+        }
+
+        function closeAddUserModal() {
+            const modal = document.getElementById('add-user-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function submitAddUserModal() {
+            const input = document.getElementById('modal-new-user-input');
+            if (addNewUser(input.value, modalSelectedColorId)) {
+                closeAddUserModal();
+            }
+        }
+
+        function addUserFromSettings() {
+            const input = document.getElementById('settings-new-user-input');
+            if (addNewUser(input.value)) {
+                input.value = '';
+            }
+        }
+
+        function setHistoryUserFilter(user) {
+            historyUserFilter = user;
+            renderUserSelectors();
+            renderHistory();
         }
 
         // ==================== 訓練部位自動辨識與管理 ====================
@@ -1646,18 +1994,6 @@
                 const matchMuscle = historyMuscleFilter === 'all' || (w.type === 'strength' && getWorkoutCategory(w) === historyMuscleFilter);
                 return matchType && matchUser && matchMuscle;
             });
-            renderHistory();
-        }
-
-        function renderHistory() {
-            const container = document.getElementById('history-list');
-            if (!container) return;
-
-            const filtered = workouts.filter(w => {
-                const matchType = historyFilter === 'all' || w.type === historyFilter;
-                const matchUser = historyUserFilter === 'all' || getWorkoutUser(w) === historyUserFilter;
-                return matchType && matchUser;
-            });
 
             if (filtered.length === 0) {
                 container.innerHTML = `
@@ -1790,6 +2126,7 @@
             workouts[idx] = updated;
             saveToStorage();
             addQuickExerciseAuto(editMode, name, updated.category || null);
+            closeEditWorkoutModal();
             renderTodayList();
             renderLastRecordHint();
             if (currentTab === 'history') renderHistory();
@@ -1846,8 +2183,9 @@
             const altVol = Math.round(convertWeight(totalVol, settings.defaultUnit, altUnit));
             document.getElementById('stat-volume-convert-hint').textContent = `≈ ${altVol.toLocaleString()} ${altUnit}`;
 
-            // 4. 折線圖與近 7 天頻率長條圖
+            // 4. 折線圖、各部位訓練分布與近 7 天頻率長條圖
             renderTrendChart(targetWorkouts);
+            renderMuscleStats(targetWorkouts);
             renderWeeklyChart(targetWorkouts);
         }
 
@@ -2069,10 +2407,66 @@
             renderTrendChart(targetWorkouts);
         }
 
-            // 4. 折線圖、各部位訓練分布與近 7 天頻率長條圖
-            renderTrendChart(targetWorkouts);
-            renderMuscleStats(targetWorkouts);
-            renderWeeklyChart(targetWorkouts);
+        function updateTrendDetailBar() {
+            const detailBox = document.getElementById('trend-point-detail');
+            const p = trendPointsCache[trendSelectedIndex];
+            if (!p) {
+                detailBox.classList.add('hidden');
+                return;
+            }
+            const metricLabel = trendMetric === 'maxWeight' ? '最大重量' : '當日訓練量';
+            document.getElementById('trend-detail-date').textContent = `📅 ${p.date}（共 ${p.totalSets} 組）`;
+            document.getElementById('trend-detail-value').textContent = `${metricLabel}：${p.value.toLocaleString()} ${settings.defaultUnit}`;
+            detailBox.classList.remove('hidden');
+        }
+
+        function renderWeeklyChart(targetWorkouts) {
+            const container = document.getElementById('weekly-chart');
+            if (!container) return;
+            const days = [];
+            const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                const dateStr = getLocalDateString(d);
+                const count = targetWorkouts.filter(w => w.date === dateStr).length;
+                days.push({
+                    label: i === 0 ? '今' : weekdays[d.getDay()],
+                    count: count,
+                    isToday: i === 0
+                });
+            }
+
+            const maxCount = Math.max(1, ...days.map(d => d.count));
+            const activeUserColor = statsUserFilter === 'all' ? null : getUserColor(statsUserFilter);
+
+            container.innerHTML = days.map(day => {
+                const heightPct = day.count > 0 ? Math.max(14, Math.round((day.count / maxCount) * 100)) : 6;
+                let barStyle = `height: ${heightPct}%;`;
+                let barClass = 'w-full rounded-t-xl transition-all duration-500 ';
+                if (day.count > 0) {
+                    if (activeUserColor) {
+                        barStyle += ` background-color: ${activeUserColor.hex}; opacity: ${day.isToday ? '1' : '0.68'};`;
+                    } else {
+                        barClass += day.isToday ? 'bg-gradient-to-t from-emerald-500 to-teal-300' : 'bg-emerald-500/70';
+                    }
+                } else {
+                    barClass += 'bg-zinc-800';
+                }
+                const labelStyle = day.isToday && activeUserColor ? `color: ${activeUserColor.hex};` : '';
+                const labelColor = day.isToday ? (activeUserColor ? 'font-bold' : 'text-emerald-400 font-bold') : 'text-slate-500';
+
+                return `
+                    <div class="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
+                        <span class="text-[11px] font-semibold tabular-nums ${day.count > 0 ? 'text-slate-200' : 'text-zinc-600'}">${day.count}</span>
+                        <div class="w-full max-w-[28px] flex-1 flex items-end">
+                            <div class="${barClass}" style="${barStyle}"></div>
+                        </div>
+                        <span class="text-[11px] ${labelColor}" style="${labelStyle}">${day.label}</span>
+                    </div>
+                `;
+            }).join('');
         }
 
         function renderMuscleStats(targetWorkouts) {
