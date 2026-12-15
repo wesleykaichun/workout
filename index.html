@@ -54,6 +54,12 @@
             padding-bottom: env(safe-area-inset-bottom);
         }
 
+        /* 動態計算內容區上下留白，避免在 iPhone 動態島／瀏海全螢幕模式下被導覽列遮擋 */
+        .main-content {
+            padding-top: calc(max(env(safe-area-inset-top), 12px) + 88px);
+            padding-bottom: calc(env(safe-area-inset-bottom) + 108px);
+        }
+
         /* 隱藏數字輸入框預設上下箭頭 */
         input[type="number"]::-webkit-inner-spin-button,
         input[type="number"]::-webkit-outer-spin-button {
@@ -108,7 +114,7 @@
     </header>
 
     <!-- 主要內容區域 -->
-    <main class="relative z-10 max-w-lg mx-auto px-4 pt-24 pb-28">
+    <main class="main-content relative z-10 max-w-lg mx-auto px-4">
 
         <!-- ==================== 分頁 1：紀錄 (Log) ==================== -->
         <div id="tab-log" class="tab-panel space-y-5 animate-fade-up">
@@ -171,6 +177,17 @@
                     <button type="button" id="mode-cardio-btn" onclick="setWorkoutMode('cardio')" class="py-2.5 rounded-xl text-sm font-bold transition-all text-slate-400 hover:text-white">
                         🏃 有氧運動
                     </button>
+                </div>
+
+                <!-- 重訓部位分類切換（僅重訓模式顯示） -->
+                <div id="muscle-group-section" class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-medium text-slate-400">訓練部位</label>
+                        <span id="muscle-group-hint" class="text-[11px] text-slate-500">篩選下方快選動作</span>
+                    </div>
+                    <div id="log-muscle-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                        <!-- 由 JS 渲染部位選項 -->
+                    </div>
                 </div>
 
                 <!-- 常用動作快選標籤 -->
@@ -332,6 +349,11 @@
                 <button type="button" id="filter-cardio" onclick="setHistoryFilter('cardio')" class="py-2 rounded-xl text-xs font-bold transition-all text-slate-400 hover:text-white">有氧</button>
             </div>
 
+            <!-- 部位篩選列（重訓分類） -->
+            <div id="history-muscle-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                <!-- 由 JS 渲染部位篩選 -->
+            </div>
+
             <!-- 歷史清單 -->
             <div id="history-list" class="space-y-5">
                 <!-- 由 JS 渲染 -->
@@ -417,6 +439,20 @@
                 <div id="trend-point-detail" class="hidden rounded-2xl bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-2.5 flex items-center justify-between text-xs">
                     <span id="trend-detail-date" class="font-semibold text-emerald-300 tabular-nums">--</span>
                     <span id="trend-detail-value" class="font-bold text-white tabular-nums">--</span>
+                </div>
+            </div>
+
+            <!-- 各部位訓練分布卡片 -->
+            <div class="glass-card rounded-3xl p-5 space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-semibold text-white">各部位訓練分布</h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">依累積重訓組數與訓練量統計</p>
+                    </div>
+                    <span id="muscle-total-sets-badge" class="text-xs font-semibold text-emerald-400 tabular-nums">共 0 組</span>
+                </div>
+                <div id="muscle-distribution-list" class="space-y-2.5">
+                    <!-- 由 JS 渲染各部位比例長條 -->
                 </div>
             </div>
 
@@ -650,18 +686,15 @@
 
             <!-- 重訓編輯欄位 -->
             <div id="edit-strength-fields" class="space-y-3">
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div>
-                        <label for="edit-weight" class="block text-xs font-medium text-slate-400 mb-1">重量</label>
-                        <input id="edit-weight" type="number" step="0.5" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-sm font-bold tabular-nums focus:outline-none focus:border-emerald-500">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">單位</label>
-                        <div class="p-1 rounded-xl bg-zinc-900 border border-white/10 grid grid-cols-2 gap-1 h-[42px]">
-                            <button type="button" id="edit-unit-kg-btn" onclick="setEditWeightUnit('kg')" class="rounded-lg text-xs font-bold transition-all bg-emerald-500 text-black">kg</button>
-                            <button type="button" id="edit-unit-lb-btn" onclick="setEditWeightUnit('lb')" class="rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white">lb</button>
-                        </div>
-                    </div>
+                <div>
+                    <label for="edit-category" class="block text-xs font-medium text-slate-400 mb-1">訓練部位</label>
+                    <select id="edit-category" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-white text-sm font-semibold focus:outline-none focus:border-emerald-500">
+                        <option value="胸">胸</option>
+                        <option value="背">背</option>
+                        <option value="腿臀">腿臀</option>
+                        <option value="肩">肩</option>
+                        <option value="手/核心">手/核心</option>
+                    </select>
                 </div>
                 <div class="grid grid-cols-2 gap-2.5">
                     <div>
@@ -717,6 +750,15 @@
             cardio: ['跑步', '飛輪', '游泳', '快走', '羽球']
         };
 
+        // 5 大重訓部位分類與專屬代表色
+        const MUSCLE_GROUPS = [
+            { id: '胸',     name: '胸',     hex: '#fb7185', solid: '#f43f5e', text: '#ffffff', bg: 'rgba(251, 113, 133, 0.14)', border: 'rgba(251, 113, 133, 0.38)' },
+            { id: '背',     name: '背',     hex: '#38bdf8', solid: '#0ea5e9', text: '#09090b', bg: 'rgba(56, 189, 248, 0.14)',  border: 'rgba(56, 189, 248, 0.38)' },
+            { id: '腿臀',   name: '腿臀',   hex: '#34d399', solid: '#10b981', text: '#09090b', bg: 'rgba(52, 211, 153, 0.14)',  border: 'rgba(52, 211, 153, 0.38)' },
+            { id: '肩',     name: '肩',     hex: '#fbbf24', solid: '#f59e0b', text: '#09090b', bg: 'rgba(251, 191, 36, 0.14)',  border: 'rgba(251, 191, 36, 0.38)' },
+            { id: '手/核心', name: '手/核心', hex: '#a78bfa', solid: '#8b5cf6', text: '#ffffff', bg: 'rgba(167, 139, 250, 0.14)', border: 'rgba(167, 139, 250, 0.38)' }
+        ];
+
         // 多使用者專屬代表色盤（8 種高對比深色模式配色）
         const USER_COLOR_PALETTE = [
             { id: 'emerald', name: '翡翠綠', hex: '#34d399', solid: '#10b981', text: '#09090b', bg: 'rgba(52, 211, 153, 0.16)', border: 'rgba(52, 211, 153, 0.42)' },
@@ -736,6 +778,7 @@
             users: ['我'],
             currentUser: '我',
             userColors: {},
+            exerciseCategories: {},
             quickExercises: {
                 strength: [...DEFAULT_QUICK_EXERCISES.strength],
                 cardio: [...DEFAULT_QUICK_EXERCISES.cardio]
@@ -743,10 +786,12 @@
         };
         let modalSelectedColorId = 'emerald'; // 新增使用者 Modal 預選色
         let currentMode = 'strength'; // 'strength' | 'cardio'
+        let currentMuscleGroup = 'all'; // 'all' | '胸' | '背' | '腿臀' | '肩' | '手/核心'
         let isEditingQuickTags = false; // 是否處於快選動作刪除管理模式
         let currentWeightUnit = 'kg'; // 表單目前選擇的重量單位
         let currentTab = 'log';       // 'log' | 'history' | 'stats' | 'settings'
         let historyFilter = 'all';    // 'all' | 'strength' | 'cardio'
+        let historyMuscleFilter = 'all'; // 'all' | '胸' | '背' | '腿臀' | '肩' | '手/核心'
         let historyUserFilter = 'all'; // 'all' | 使用者名稱
         let statsUserFilter = 'all';   // 'all' | 使用者名稱
         let trendMetric = 'maxWeight'; // 'maxWeight' | 'volume'
@@ -772,7 +817,9 @@
             updateHeaderDate();
             loadSettings();
             loadWorkouts();
+            ensureExerciseCategories();
             renderUserSelectors();
+            renderMuscleGroupSelectors();
             renderQuickTags();
             renderTodayList();
             renderLastRecordHint();
@@ -825,6 +872,9 @@
                     if (parsed.userColors && typeof parsed.userColors === 'object') {
                         settings.userColors = { ...parsed.userColors };
                     }
+                    if (parsed.exerciseCategories && typeof parsed.exerciseCategories === 'object') {
+                        settings.exerciseCategories = { ...parsed.exerciseCategories };
+                    }
                     if (parsed.quickExercises) {
                         if (Array.isArray(parsed.quickExercises.strength)) {
                             settings.quickExercises.strength = parsed.quickExercises.strength.filter(x => typeof x === 'string' && x.trim());
@@ -871,6 +921,7 @@
                             date: getLocalDateString(today),
                             user: settings.currentUser,
                             type: 'strength',
+                            category: '胸',
                             name: '臥推',
                             weight: 60,
                             unit: 'kg',
@@ -893,6 +944,7 @@
                             date: getLocalDateString(twoDaysAgo),
                             user: settings.currentUser,
                             type: 'strength',
+                            category: '腿臀',
                             name: '深蹲',
                             weight: 175,
                             unit: 'lb',
@@ -912,336 +964,133 @@
             }
         }
 
-        function saveToStorage() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(workouts));
-            } catch (err) {
-                showToast('儲存空間不足，無法寫入');
-            }
+        // ==================== 訓練部位自動辨識與管理 ====================
+        function inferMuscleGroup(rawName) {
+            const name = String(rawName || '').trim().toLowerCase();
+            if (!name) return '手/核心';
+            if (/(胸|臥推|平推|上斜|下斜|夾胸)/.test(name)) return '胸';
+            if (/(肩|側平舉|飛鳥)/.test(name)) return '肩';
+            if (/(腿|臀|蹲|哈克|rdl|硬舉|開腿|後踢|夾臀)/.test(name)) return '腿臀';
+            if (/(背|拉|划船|引體|水平)/.test(name)) return '背';
+            if (/(核心|腹|二頭|三頭|手臂|彎舉|臂屈伸)/.test(name)) return '手/核心';
+            return '手/核心';
         }
 
-        // ==================== 分頁切換 ====================
-        function switchTab(tab) {
-            currentTab = tab;
-            const titles = { log: '紀錄運動', history: '歷史紀錄', stats: '統計分析', settings: '設定與關於' };
-            document.getElementById('header-title').textContent = titles[tab];
-
-            ['log', 'history', 'stats', 'settings'].forEach(t => {
-                const panel = document.getElementById(`tab-${t}`);
-                const nav = document.getElementById(`nav-${t}`);
-                if (t === tab) {
-                    panel.classList.remove('hidden');
-                    nav.classList.remove('text-slate-500');
-                    nav.classList.add('text-emerald-400');
-                } else {
-                    panel.classList.add('hidden');
-                    nav.classList.remove('text-emerald-400');
-                    nav.classList.add('text-slate-500');
-                }
-            });
-
-            if (tab === 'history') renderHistory();
-            if (tab === 'stats') renderStats();
-            if (tab === 'log') renderTodayList();
-            if (tab === 'settings') renderUserSelectors();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
-        // ==================== 多使用者管理與切換 ====================
-        function getWorkoutUser(item) {
-            return item.user || settings.users[0] || '我';
-        }
-
-        function ensureUserColors() {
-            if (!settings.userColors || typeof settings.userColors !== 'object') {
-                settings.userColors = {};
-            }
-            let changed = false;
-            settings.users.forEach((u, idx) => {
-                const exists = USER_COLOR_PALETTE.some(c => c.id === settings.userColors[u]);
-                if (!exists) {
-                    settings.userColors[u] = USER_COLOR_PALETTE[idx % USER_COLOR_PALETTE.length].id;
-                    changed = true;
-                }
-            });
-            if (changed) saveSettings();
-        }
-
-        function getNextUnusedColorId() {
-            const usedIds = new Set(settings.users.map(u => settings.userColors[u]));
-            const unused = USER_COLOR_PALETTE.find(c => !usedIds.has(c.id));
-            return unused ? unused.id : USER_COLOR_PALETTE[settings.users.length % USER_COLOR_PALETTE.length].id;
-        }
-
-        function getUserColor(name) {
-            const colorId = settings.userColors && settings.userColors[name];
-            if (colorId) {
-                const found = USER_COLOR_PALETTE.find(c => c.id === colorId);
-                if (found) return found;
-            }
-            const idx = settings.users.indexOf(name);
-            if (idx >= 0) {
-                return USER_COLOR_PALETTE[idx % USER_COLOR_PALETTE.length];
-            }
-            // 若是已移除的舊使用者，依名稱產生固定顏色
-            let hash = 0;
-            const str = String(name || '');
-            for (let i = 0; i < str.length; i++) {
-                hash = (hash * 31 + str.charCodeAt(i)) % USER_COLOR_PALETTE.length;
-            }
-            return USER_COLOR_PALETTE[Math.abs(hash) % USER_COLOR_PALETTE.length];
-        }
-
-        function cycleUserColor(name) {
-            const current = getUserColor(name);
-            const curIdx = USER_COLOR_PALETTE.findIndex(c => c.id === current.id);
-            const nextColor = USER_COLOR_PALETTE[(curIdx + 1) % USER_COLOR_PALETTE.length];
-            settings.userColors[name] = nextColor.id;
-            saveSettings();
-            renderUserSelectors();
-            renderTodayList();
-            renderLastRecordHint();
-            if (currentTab === 'history') renderHistory();
-            if (currentTab === 'stats') renderStats();
-            showToast(`${name} 的代表色已改為「${nextColor.name}」`);
-        }
-
-        function renderModalColorPicker() {
-            const container = document.getElementById('modal-user-color-picker');
-            if (!container) return;
-            container.innerHTML = USER_COLOR_PALETTE.map(c => {
-                const active = c.id === modalSelectedColorId;
-                return `
-                    <button type="button" onclick="selectModalColor('${c.id}')" title="${c.name}" aria-label="${c.name}"
-                        class="w-7 h-7 rounded-full transition-all active:scale-90 flex items-center justify-center ${active ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-zinc-900' : 'opacity-75 hover:opacity-100'}"
-                        style="background-color: ${c.hex};">
-                    </button>
-                `;
-            }).join('');
-        }
-
-        function selectModalColor(colorId) {
-            modalSelectedColorId = colorId;
-            renderModalColorPicker();
-        }
-
-        function renderUserSelectors() {
-            const activeColor = getUserColor(settings.currentUser);
-            const headerName = document.getElementById('header-user-name');
-            const headerBtn = document.getElementById('header-user-btn');
-            const headerDot = document.getElementById('header-user-dot');
-            if (headerName) headerName.textContent = settings.currentUser;
-            if (headerBtn) {
-                headerBtn.style.backgroundColor = activeColor.bg;
-                headerBtn.style.borderColor = activeColor.border;
-                headerBtn.style.color = activeColor.hex;
-            }
-            if (headerDot) {
-                headerDot.style.backgroundColor = activeColor.hex;
-            }
-
-            // 1. 紀錄頁：使用者選擇列
-            const logPills = document.getElementById('log-user-pills');
-            if (logPills) {
-                logPills.innerHTML = settings.users.map(u => {
-                    const active = u === settings.currentUser;
-                    const c = getUserColor(u);
-                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
-                    const pillStyle = active
-                        ? `background-color: ${c.solid}; color: ${c.text}; border-color: ${c.hex};`
-                        : `background-color: ${c.bg}; color: ${c.hex}; border-color: ${c.border};`;
-                    const dotStyle = active
-                        ? `background-color: ${c.text}; opacity: 0.75;`
-                        : `background-color: ${c.hex};`;
-                    return `
-                        <button type="button" onclick="selectActiveUser(${safeArg})" style="${pillStyle}" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full" style="${dotStyle}"></span>
-                            <span>${escapeHTML(u)}</span>
-                        </button>
-                    `;
-                }).join('');
-            }
-
-            // 2. 歷史頁：使用者篩選列
-            const histPills = document.getElementById('history-user-pills');
-            if (histPills) {
-                const options = ['all', ...settings.users];
-                histPills.innerHTML = options.map(u => {
-                    const active = u === historyUserFilter;
-                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
-                    if (u === 'all') {
-                        const cls = active
-                            ? 'bg-white text-black border-white'
-                            : 'bg-zinc-900/90 text-slate-300 border-white/10 hover:bg-zinc-800';
-                        return `
-                            <button type="button" onclick="setHistoryUserFilter(${safeArg})" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 ${cls}">
-                                全部使用者
-                            </button>
-                        `;
-                    }
-                    const c = getUserColor(u);
-                    const pillStyle = active
-                        ? `background-color: ${c.solid}; color: ${c.text}; border-color: ${c.hex};`
-                        : `background-color: ${c.bg}; color: ${c.hex}; border-color: ${c.border};`;
-                    const dotStyle = active
-                        ? `background-color: ${c.text}; opacity: 0.75;`
-                        : `background-color: ${c.hex};`;
-                    return `
-                        <button type="button" onclick="setHistoryUserFilter(${safeArg})" style="${pillStyle}" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full" style="${dotStyle}"></span>
-                            <span>${escapeHTML(u)}</span>
-                        </button>
-                    `;
-                }).join('');
-            }
-
-            // 3. 統計頁：使用者篩選列
-            const statsPills = document.getElementById('stats-user-pills');
-            if (statsPills) {
-                const options = ['all', ...settings.users];
-                statsPills.innerHTML = options.map(u => {
-                    const active = u === statsUserFilter;
-                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
-                    if (u === 'all') {
-                        const cls = active
-                            ? 'bg-white text-black border-white'
-                            : 'bg-zinc-900/90 text-slate-300 border-white/10 hover:bg-zinc-800';
-                        return `
-                            <button type="button" onclick="setStatsUserFilter(${safeArg})" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 ${cls}">
-                                全部使用者
-                            </button>
-                        `;
-                    }
-                    const c = getUserColor(u);
-                    const pillStyle = active
-                        ? `background-color: ${c.solid}; color: ${c.text}; border-color: ${c.hex};`
-                        : `background-color: ${c.bg}; color: ${c.hex}; border-color: ${c.border};`;
-                    const dotStyle = active
-                        ? `background-color: ${c.text}; opacity: 0.75;`
-                        : `background-color: ${c.hex};`;
-                    return `
-                        <button type="button" onclick="setStatsUserFilter(${safeArg})" style="${pillStyle}" class="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full" style="${dotStyle}"></span>
-                            <span>${escapeHTML(u)}</span>
-                        </button>
-                    `;
-                }).join('');
-            }
-
-            // 4. 設定頁：使用者管理列表（點擊色點可切換代表色）
-            const settingsList = document.getElementById('settings-user-list');
-            if (settingsList) {
-                settingsList.innerHTML = settings.users.map(u => {
-                    const isActive = u === settings.currentUser;
-                    const c = getUserColor(u);
-                    const safeArg = JSON.stringify(u).replace(/"/g, '&quot;');
-                    const removeBtn = settings.users.length > 1
-                        ? `<button type="button" onclick="removeUser(${safeArg})" aria-label="移除使用者" class="ml-0.5 w-5 h-5 rounded-full bg-white/10 hover:bg-rose-500/80 text-slate-300 hover:text-white flex items-center justify-center text-xs transition-colors">×</button>`
-                        : '';
-                    return `
-                        <div class="inline-flex items-center gap-1.5 pl-2 pr-2 py-1.5 rounded-full border text-xs font-semibold transition-all"
-                            style="background-color: ${isActive ? c.bg : 'rgba(24,24,27,0.9)'}; border-color: ${isActive ? c.border : 'rgba(255,255,255,0.1)'}; color: ${isActive ? c.hex : '#e2e8f0'};">
-                            <button type="button" onclick="cycleUserColor(${safeArg})" title="點擊更換顏色" aria-label="更換代表色"
-                                class="w-4 h-4 rounded-full shrink-0 ring-1 ring-white/30 active:scale-90 transition-transform"
-                                style="background-color: ${c.hex};">
-                            </button>
-                            <button type="button" onclick="selectActiveUser(${safeArg})" class="flex items-center gap-1 pr-0.5">
-                                <span>${escapeHTML(u)}</span>
-                            </button>
-                            ${removeBtn}
-                        </div>
-                    `;
-                }).join('');
-            }
-        }
-
-        function selectActiveUser(name) {
-            if (!settings.users.includes(name)) return;
-            settings.currentUser = name;
-            saveSettings();
-            renderUserSelectors();
-            renderLastRecordHint();
-            showToast(`已切換使用者：${name}`);
-        }
-
-        function addNewUser(rawName, preferredColorId = null) {
+        function getExerciseCategory(rawName) {
             const name = String(rawName || '').trim();
-            if (!name) {
-                showToast('請輸入使用者名稱');
-                return false;
+            if (name && settings.exerciseCategories && settings.exerciseCategories[name]) {
+                return settings.exerciseCategories[name];
             }
-            if (settings.users.includes(name)) {
-                settings.currentUser = name;
-                saveSettings();
-                renderUserSelectors();
-                renderLastRecordHint();
-                showToast(`已切換至現有使用者：${name}`);
-                return true;
-            }
-            settings.users.push(name);
-            settings.userColors[name] = preferredColorId || getNextUnusedColorId();
-            settings.currentUser = name;
-            saveSettings();
-            renderUserSelectors();
-            renderLastRecordHint();
-            showToast(`已新增並切換使用者：${name}`);
-            return true;
+            return inferMuscleGroup(name);
         }
 
-        function removeUser(name) {
-            if (settings.users.length <= 1) {
-                showToast('至少需要保留一位使用者');
-                return;
+        function getWorkoutCategory(item) {
+            if (!item || item.type !== 'strength') return '';
+            if (item.category && MUSCLE_GROUPS.some(g => g.id === item.category)) {
+                return item.category;
             }
-            settings.users = settings.users.filter(u => u !== name);
-            delete settings.userColors[name];
-            if (settings.currentUser === name) {
-                settings.currentUser = settings.users[0];
+            return getExerciseCategory(item.name);
+        }
+
+        function getMuscleGroupStyle(groupId) {
+            return MUSCLE_GROUPS.find(g => g.id === groupId) || MUSCLE_GROUPS[4];
+        }
+
+        function ensureExerciseCategories() {
+            if (!settings.exerciseCategories || typeof settings.exerciseCategories !== 'object') {
+                settings.exerciseCategories = {};
             }
-            if (historyUserFilter === name) historyUserFilter = 'all';
-            if (statsUserFilter === name) statsUserFilter = 'all';
-            saveSettings();
-            renderUserSelectors();
-            renderLastRecordHint();
-            if (currentTab === 'history') renderHistory();
-            if (currentTab === 'stats') renderStats();
-            showToast(`已移除使用者：${name}`);
+            let settingsChanged = false;
+            (settings.quickExercises.strength || []).forEach(name => {
+                if (!settings.exerciseCategories[name]) {
+                    settings.exerciseCategories[name] = inferMuscleGroup(name);
+                    settingsChanged = true;
+                }
+            });
+
+            let workoutsChanged = false;
+            workouts.forEach(w => {
+                if (w.type === 'strength') {
+                    const cat = w.category && MUSCLE_GROUPS.some(g => g.id === w.category)
+                        ? w.category
+                        : getExerciseCategory(w.name);
+                    if (w.category !== cat) {
+                        w.category = cat;
+                        workoutsChanged = true;
+                    }
+                    if (w.name && !settings.exerciseCategories[w.name]) {
+                        settings.exerciseCategories[w.name] = cat;
+                        settingsChanged = true;
+                    }
+                }
+            });
+
+            if (settingsChanged) saveSettings();
+            if (workoutsChanged) saveToStorage();
         }
 
-        function openAddUserModal() {
-            modalSelectedColorId = getNextUnusedColorId();
-            renderModalColorPicker();
-            const input = document.getElementById('modal-new-user-input');
-            input.value = '';
-            const modal = document.getElementById('add-user-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            setTimeout(() => input.focus(), 60);
-        }
+        function renderMuscleGroupSelectors() {
+            const options = [{ id: 'all', name: '全部' }, ...MUSCLE_GROUPS];
 
-        function closeAddUserModal() {
-            const modal = document.getElementById('add-user-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
+            // 1. 紀錄頁部位選擇列
+            const logContainer = document.getElementById('log-muscle-pills');
+            if (logContainer) {
+                logContainer.innerHTML = options.map(opt => {
+                    const active = opt.id === currentMuscleGroup;
+                    const safeArg = JSON.stringify(opt.id).replace(/"/g, '&quot;');
+                    if (opt.id === 'all') {
+                        const cls = active
+                            ? 'bg-white text-black border-white'
+                            : 'bg-zinc-900/90 text-slate-300 border-white/10 hover:bg-zinc-800';
+                        return `<button type="button" onclick="setCurrentMuscleGroup(${safeArg})" class="shrink-0 px-3 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 ${cls}">全部</button>`;
+                    }
+                    const style = active
+                        ? `background-color: ${opt.solid}; color: ${opt.text}; border-color: ${opt.hex};`
+                        : `background-color: ${opt.bg}; color: ${opt.hex}; border-color: ${opt.border};`;
+                    return `<button type="button" onclick="setCurrentMuscleGroup(${safeArg})" style="${style}" class="shrink-0 px-3 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95">${opt.name}</button>`;
+                }).join('');
+            }
 
-        function submitAddUserModal() {
-            const input = document.getElementById('modal-new-user-input');
-            if (addNewUser(input.value, modalSelectedColorId)) {
-                closeAddUserModal();
+            const hintEl = document.getElementById('muscle-group-hint');
+            if (hintEl) {
+                hintEl.textContent = currentMuscleGroup === 'all'
+                    ? '自動辨識部位'
+                    : `新增動作將歸類至「${currentMuscleGroup}」`;
+            }
+
+            // 2. 歷史頁部位篩選列
+            const histContainer = document.getElementById('history-muscle-pills');
+            if (histContainer) {
+                const showMuscleFilter = historyFilter !== 'cardio';
+                histContainer.classList.toggle('hidden', !showMuscleFilter);
+                if (showMuscleFilter) {
+                    histContainer.innerHTML = options.map(opt => {
+                        const active = opt.id === historyMuscleFilter;
+                        const safeArg = JSON.stringify(opt.id).replace(/"/g, '&quot;');
+                        if (opt.id === 'all') {
+                            const cls = active
+                                ? 'bg-white text-black border-white'
+                                : 'bg-zinc-900/90 text-slate-300 border-white/10 hover:bg-zinc-800';
+                            return `<button type="button" onclick="setHistoryMuscleFilter(${safeArg})" class="shrink-0 px-3 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95 ${cls}">全部部位</button>`;
+                        }
+                        const style = active
+                            ? `background-color: ${opt.solid}; color: ${opt.text}; border-color: ${opt.hex};`
+                            : `background-color: ${opt.bg}; color: ${opt.hex}; border-color: ${opt.border};`;
+                        return `<button type="button" onclick="setHistoryMuscleFilter(${safeArg})" style="${style}" class="shrink-0 px-3 py-1.5 rounded-full border text-xs font-bold transition-all active:scale-95">${opt.name}</button>`;
+                    }).join('');
+                }
             }
         }
 
-        function addUserFromSettings() {
-            const input = document.getElementById('settings-new-user-input');
-            if (addNewUser(input.value)) {
-                input.value = '';
-            }
+        function setCurrentMuscleGroup(groupId) {
+            currentMuscleGroup = groupId;
+            renderMuscleGroupSelectors();
+            renderQuickTags();
         }
 
-        function setHistoryUserFilter(user) {
-            historyUserFilter = user;
-            renderUserSelectors();
+        function setHistoryMuscleFilter(groupId) {
+            historyMuscleFilter = groupId;
+            renderMuscleGroupSelectors();
             renderHistory();
         }
 
@@ -1368,6 +1217,8 @@
 
             document.getElementById('strength-fields').classList.toggle('hidden', !isStrength);
             document.getElementById('cardio-fields').classList.toggle('hidden', isStrength);
+            const muscleSection = document.getElementById('muscle-group-section');
+            if (muscleSection) muscleSection.classList.toggle('hidden', !isStrength);
 
             isEditingQuickTags = false;
             updateQuickEditBtnUI();
@@ -1394,20 +1245,31 @@
                 showToast('請輸入動作名稱');
                 return;
             }
-            addQuickExerciseAuto(currentMode, name);
+            const assignedCat = currentMode === 'strength'
+                ? (currentMuscleGroup !== 'all' ? currentMuscleGroup : getExerciseCategory(name))
+                : null;
+            addQuickExerciseAuto(currentMode, name, assignedCat);
             document.getElementById('input-name').value = name;
             renderLastRecordHint();
             input.value = '';
             document.getElementById('quick-add-row').classList.add('hidden');
-            showToast(`已加入快選動作：${name}`);
+            showToast(assignedCat ? `已加入「${assignedCat}」快選：${name}` : `已加入快選動作：${name}`);
         }
 
-        function addQuickExerciseAuto(mode, rawName) {
+        function addQuickExerciseAuto(mode, rawName, category = null) {
             const name = String(rawName || '').trim();
             if (!name) return;
             const list = settings.quickExercises[mode] || [];
             const filtered = list.filter(item => item !== name);
             settings.quickExercises[mode] = [name, ...filtered];
+            if (mode === 'strength') {
+                if (!settings.exerciseCategories) settings.exerciseCategories = {};
+                if (category && MUSCLE_GROUPS.some(g => g.id === category)) {
+                    settings.exerciseCategories[name] = category;
+                } else if (!settings.exerciseCategories[name]) {
+                    settings.exerciseCategories[name] = inferMuscleGroup(name);
+                }
+            }
             saveSettings();
             if (mode === currentMode) {
                 renderQuickTags();
@@ -1581,9 +1443,15 @@
         function renderQuickTags() {
             const container = document.getElementById('quick-tags');
             if (!container) return;
-            const list = settings.quickExercises[currentMode] || [];
+            let list = settings.quickExercises[currentMode] || [];
+            if (currentMode === 'strength' && currentMuscleGroup !== 'all') {
+                list = list.filter(name => getExerciseCategory(name) === currentMuscleGroup);
+            }
             if (list.length === 0) {
-                container.innerHTML = `<span class="text-xs text-slate-500 py-1">尚無快選動作，點「＋ 新增選項」建立</span>`;
+                const emptyText = currentMode === 'strength' && currentMuscleGroup !== 'all'
+                    ? `「${currentMuscleGroup}」尚無快選動作，點「＋ 新增選項」建立`
+                    : '尚無快選動作，點「＋ 新增選項」建立';
+                container.innerHTML = `<span class="text-xs text-slate-500 py-1">${emptyText}</span>`;
                 return;
             }
 
@@ -1597,12 +1465,17 @@
                         </button>
                     `;
                 }
+                const catStyle = currentMode === 'strength' ? getMuscleGroupStyle(getExerciseCategory(tag)) : null;
+                const dotHTML = currentMode === 'strength' && currentMuscleGroup === 'all' && catStyle
+                    ? `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: ${catStyle.hex};"></span>`
+                    : '';
                 const hoverCls = currentMode === 'strength'
                     ? 'hover:border-emerald-500/50 hover:text-emerald-300'
                     : 'hover:border-sky-500/50 hover:text-sky-300';
                 return `
-                    <button type="button" onclick="selectQuickTag(${safeArg})" class="shrink-0 px-3.5 py-1.5 rounded-full bg-zinc-900/90 border border-white/10 text-xs font-semibold text-slate-200 ${hoverCls} active:scale-95 transition-all">
-                        ${escapeHTML(tag)}
+                    <button type="button" onclick="selectQuickTag(${safeArg})" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-zinc-900/90 border border-white/10 text-xs font-semibold text-slate-200 ${hoverCls} active:scale-95 transition-all">
+                        ${dotHTML}
+                        <span>${escapeHTML(tag)}</span>
                     </button>
                 `;
             }).join('');
@@ -1627,6 +1500,10 @@
             };
 
             if (currentMode === 'strength') {
+                const resolvedCategory = currentMuscleGroup !== 'all'
+                    ? currentMuscleGroup
+                    : getExerciseCategory(name);
+                record.category = resolvedCategory;
                 record.weight = Math.max(0, parseFloat(document.getElementById('input-weight').value) || 0);
                 record.unit = currentWeightUnit;
                 record.reps = Math.max(1, parseInt(document.getElementById('input-reps').value, 10) || 1);
@@ -1642,7 +1519,7 @@
 
             workouts.unshift(record);
             saveToStorage();
-            addQuickExerciseAuto(currentMode, name);
+            addQuickExerciseAuto(currentMode, name, record.category || null);
             renderTodayList();
             renderLastRecordHint();
             showToast(`已儲存：${name} (${settings.currentUser})`);
@@ -1662,6 +1539,11 @@
             const isStrength = item.type === 'strength';
             const userName = getWorkoutUser(item);
             const userColor = getUserColor(userName);
+            const cat = isStrength ? getWorkoutCategory(item) : '';
+            const catStyle = isStrength ? getMuscleGroupStyle(cat) : null;
+            const catBadgeHTML = isStrength && catStyle
+                ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border" style="background-color: ${catStyle.bg}; color: ${catStyle.hex}; border-color: ${catStyle.border};">${escapeHTML(cat)}</span>`
+                : `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">有氧</span>`;
 
             let detailHTML = '';
             if (isStrength) {
@@ -1694,8 +1576,9 @@
             return `
                 <div class="glass-card rounded-2xl p-3.5 relative overflow-hidden flex items-start justify-between gap-3" style="border-left: 3px solid ${userColor.hex};">
                     <div class="min-w-0 flex-1">
-                        <div class="flex items-center flex-wrap gap-2">
+                        <div class="flex items-center flex-wrap gap-1.5">
                             <span class="text-sm font-bold text-white truncate">${isStrength ? '🏋️' : '🏃'} ${escapeHTML(item.name)}</span>
+                            ${catBadgeHTML}
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border" style="background-color: ${userColor.bg}; color: ${userColor.hex}; border-color: ${userColor.border};">
                                 <span class="w-1.5 h-1.5 rounded-full" style="background-color: ${userColor.hex};"></span>
                                 ${escapeHTML(userName)}
@@ -1739,12 +1622,29 @@
         // ==================== 歷史紀錄分頁 ====================
         function setHistoryFilter(filter) {
             historyFilter = filter;
+            if (filter === 'cardio') {
+                historyMuscleFilter = 'all';
+            }
             ['all', 'strength', 'cardio'].forEach(f => {
                 const btn = document.getElementById(`filter-${f}`);
                 if (!btn) return;
                 btn.className = f === filter
                     ? 'py-2 rounded-xl text-xs font-bold transition-all bg-emerald-500 text-black'
                     : 'py-2 rounded-xl text-xs font-bold transition-all text-slate-400 hover:text-white';
+            });
+            renderMuscleGroupSelectors();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            if (!container) return;
+
+            const filtered = workouts.filter(w => {
+                const matchType = historyFilter === 'all' || w.type === historyFilter;
+                const matchUser = historyUserFilter === 'all' || getWorkoutUser(w) === historyUserFilter;
+                const matchMuscle = historyMuscleFilter === 'all' || (w.type === 'strength' && getWorkoutCategory(w) === historyMuscleFilter);
+                return matchType && matchUser && matchMuscle;
             });
             renderHistory();
         }
@@ -1812,6 +1712,7 @@
             setEditMode(target.type === 'cardio' ? 'cardio' : 'strength');
             setEditWeightUnit(target.unit === 'lb' ? 'lb' : 'kg');
 
+            document.getElementById('edit-category').value = getWorkoutCategory(target) || '胸';
             document.getElementById('edit-weight').value = target.weight ?? 0;
             document.getElementById('edit-reps').value = target.reps ?? 10;
             document.getElementById('edit-sets').value = target.sets ?? 3;
@@ -1876,6 +1777,7 @@
             };
 
             if (editMode === 'strength') {
+                updated.category = document.getElementById('edit-category').value || getExerciseCategory(name);
                 updated.weight = Math.max(0, parseFloat(document.getElementById('edit-weight').value) || 0);
                 updated.unit = editWeightUnit;
                 updated.reps = Math.max(1, parseInt(document.getElementById('edit-reps').value, 10) || 1);
@@ -1887,8 +1789,7 @@
 
             workouts[idx] = updated;
             saveToStorage();
-            addQuickExerciseAuto(editMode, name);
-            closeEditWorkoutModal();
+            addQuickExerciseAuto(editMode, name, updated.category || null);
             renderTodayList();
             renderLastRecordHint();
             if (currentTab === 'history') renderHistory();
@@ -2168,62 +2069,62 @@
             renderTrendChart(targetWorkouts);
         }
 
-        function updateTrendDetailBar() {
-            const detailBox = document.getElementById('trend-point-detail');
-            const p = trendPointsCache[trendSelectedIndex];
-            if (!p) {
-                detailBox.classList.add('hidden');
-                return;
-            }
-            const metricLabel = trendMetric === 'maxWeight' ? '最大重量' : '當日訓練量';
-            document.getElementById('trend-detail-date').textContent = `📅 ${p.date}（共 ${p.totalSets} 組）`;
-            document.getElementById('trend-detail-value').textContent = `${metricLabel}：${p.value.toLocaleString()} ${settings.defaultUnit}`;
-            detailBox.classList.remove('hidden');
+            // 4. 折線圖、各部位訓練分布與近 7 天頻率長條圖
+            renderTrendChart(targetWorkouts);
+            renderMuscleStats(targetWorkouts);
+            renderWeeklyChart(targetWorkouts);
         }
 
-        function renderWeeklyChart(targetWorkouts) {
-            const container = document.getElementById('weekly-chart');
-            const days = [];
-            const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+        function renderMuscleStats(targetWorkouts) {
+            const listEl = document.getElementById('muscle-distribution-list');
+            const badgeEl = document.getElementById('muscle-total-sets-badge');
+            if (!listEl) return;
 
-            for (let i = 6; i >= 0; i--) {
-                const d = new Date();
-                d.setDate(d.getDate() - i);
-                const dateStr = getLocalDateString(d);
-                const count = targetWorkouts.filter(w => w.date === dateStr).length;
-                days.push({
-                    label: i === 0 ? '今' : weekdays[d.getDay()],
-                    count: count,
-                    isToday: i === 0
-                });
+            const statsMap = {};
+            MUSCLE_GROUPS.forEach(g => {
+                statsMap[g.id] = { sets: 0, volume: 0 };
+            });
+
+            let totalSets = 0;
+            targetWorkouts.forEach(w => {
+                if (w.type !== 'strength') return;
+                const cat = getWorkoutCategory(w);
+                const sets = parseInt(w.sets, 10) || 1;
+                const reps = parseInt(w.reps, 10) || 0;
+                const wConv = convertWeight(w.weight, w.unit || 'kg', settings.defaultUnit);
+                if (!statsMap[cat]) statsMap[cat] = { sets: 0, volume: 0 };
+                statsMap[cat].sets += sets;
+                statsMap[cat].volume += wConv * reps * sets;
+                totalSets += sets;
+            });
+
+            if (badgeEl) badgeEl.textContent = `共 ${totalSets} 組`;
+
+            if (totalSets === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">尚無重訓紀錄</p>`;
+                return;
             }
 
-            const maxCount = Math.max(1, ...days.map(d => d.count));
-            const activeUserColor = statsUserFilter === 'all' ? null : getUserColor(statsUserFilter);
-
-            container.innerHTML = days.map(day => {
-                const heightPct = day.count > 0 ? Math.max(14, Math.round((day.count / maxCount) * 100)) : 6;
-                let barStyle = `height: ${heightPct}%;`;
-                let barClass = 'w-full rounded-t-xl transition-all duration-500 ';
-                if (day.count > 0) {
-                    if (activeUserColor) {
-                        barStyle += ` background-color: ${activeUserColor.hex}; opacity: ${day.isToday ? '1' : '0.68'};`;
-                    } else {
-                        barClass += day.isToday ? 'bg-gradient-to-t from-emerald-500 to-teal-300' : 'bg-emerald-500/70';
-                    }
-                } else {
-                    barClass += 'bg-zinc-800';
-                }
-                const labelStyle = day.isToday && activeUserColor ? `color: ${activeUserColor.hex};` : '';
-                const labelColor = day.isToday ? (activeUserColor ? 'font-bold' : 'text-emerald-400 font-bold') : 'text-slate-500';
-
+            const maxSets = Math.max(1, ...MUSCLE_GROUPS.map(g => statsMap[g.id].sets));
+            listEl.innerHTML = MUSCLE_GROUPS.map(g => {
+                const s = statsMap[g.id];
+                const pct = Math.round((s.sets / totalSets) * 100);
+                const barWidth = s.sets > 0 ? Math.max(6, Math.round((s.sets / maxSets) * 100)) : 0;
+                const volStr = Math.round(s.volume).toLocaleString();
                 return `
-                    <div class="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
-                        <span class="text-[11px] font-semibold tabular-nums ${day.count > 0 ? 'text-slate-200' : 'text-zinc-600'}">${day.count}</span>
-                        <div class="w-full max-w-[28px] flex-1 flex items-end">
-                            <div class="${barClass}" style="${barStyle}"></div>
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-xs">
+                            <div class="flex items-center gap-1.5 font-semibold text-slate-200">
+                                <span class="w-2 h-2 rounded-full" style="background-color: ${g.hex};"></span>
+                                <span>${g.name}</span>
+                            </div>
+                            <div class="tabular-nums text-[11px] text-slate-400">
+                                <strong class="text-white">${s.sets} 組</strong> (${pct}%) · ${volStr} ${settings.defaultUnit}
+                            </div>
                         </div>
-                        <span class="text-[11px] ${labelColor}" style="${labelStyle}">${day.label}</span>
+                        <div class="h-2 w-full rounded-full bg-zinc-900 overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-500" style="width: ${barWidth}%; background-color: ${g.hex};"></div>
+                        </div>
                     </div>
                 `;
             }).join('');
@@ -2370,6 +2271,11 @@
                         if (parsed.settings.userColors && typeof parsed.settings.userColors === 'object') {
                             settings.userColors = { ...parsed.settings.userColors };
                         }
+                        if (parsed.settings.exerciseCategories && typeof parsed.settings.exerciseCategories === 'object') {
+                            settings.exerciseCategories = { ...parsed.settings.exerciseCategories };
+                        } else {
+                            settings.exerciseCategories = {};
+                        }
                         ensureUserColors();
                         if (parsed.settings.quickExercises) {
                             if (Array.isArray(parsed.settings.quickExercises.strength)) {
@@ -2380,11 +2286,15 @@
                             }
                         }
                         currentWeightUnit = settings.defaultUnit;
+                        ensureExerciseCategories();
                         saveSettings();
                         applyUnitUI();
                         applyCreatorNameUI();
                         renderUserSelectors();
+                        renderMuscleGroupSelectors();
                         renderQuickTags();
+                    } else {
+                        ensureExerciseCategories();
                     }
                     saveToStorage();
                     renderTodayList();
