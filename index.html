@@ -442,28 +442,72 @@
                 </div>
             </div>
 
-            <!-- 各部位訓練分布卡片 -->
+            <!-- 各部位訓練比例卡片 -->
             <div class="glass-card rounded-3xl p-5 space-y-3.5">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <div>
-                        <h3 class="text-sm font-semibold text-white">各部位訓練分布</h3>
-                        <p class="text-[11px] text-slate-400 mt-0.5">依累積重訓組數與訓練量統計</p>
+                        <h3 class="text-sm font-semibold text-white">各部位訓練比例</h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">檢視胸、背、腿臀、肩、手/核心占比</p>
+                    </div>
+                    <!-- 比例基準切換：組數 / 訓練量 -->
+                    <div class="p-0.5 rounded-xl bg-zinc-900 border border-white/10 grid grid-cols-2 gap-0.5 shrink-0">
+                        <button type="button" id="muscle-metric-sets" onclick="setMuscleRatioMetric('sets')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all bg-emerald-500 text-black">組數比例</button>
+                        <button type="button" id="muscle-metric-volume" onclick="setMuscleRatioMetric('volume')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all text-slate-400 hover:text-white">訓練量</button>
+                    </div>
+                </div>
+
+                <!-- 時間範圍切換與總計徽章 -->
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" id="muscle-period-all" onclick="setMusclePeriodFilter('all')" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition-all bg-white text-black">全部</button>
+                        <button type="button" id="muscle-period-month" onclick="setMusclePeriodFilter('month')" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition-all bg-zinc-900 text-slate-400 hover:text-white">本月</button>
+                        <button type="button" id="muscle-period-week" onclick="setMusclePeriodFilter('week')" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition-all bg-zinc-900 text-slate-400 hover:text-white">近 7 天</button>
                     </div>
                     <span id="muscle-total-sets-badge" class="text-xs font-semibold text-emerald-400 tabular-nums">共 0 組</span>
                 </div>
+
+                <!-- 綜合分段比例橫條 -->
+                <div id="muscle-stacked-bar" class="h-3 w-full rounded-full bg-zinc-900 overflow-hidden flex gap-0.5 p-0.5 border border-white/5">
+                    <!-- 由 JS 渲染五部位堆疊比例 -->
+                </div>
+
                 <div id="muscle-distribution-list" class="space-y-2.5">
                     <!-- 由 JS 渲染各部位比例長條 -->
                 </div>
             </div>
 
-            <!-- 近 7 天活動長條圖 -->
-            <div class="glass-card rounded-3xl p-5">
-                <div class="flex items-center justify-between mb-4">
-                    <h3 class="text-sm font-semibold text-white">近 7 天運動頻率</h3>
-                    <span class="text-xs text-slate-400">每日筆數</span>
+            <!-- 運動頻率長條圖（支援往前拉看過去的週／月與各部位比例） -->
+            <div class="glass-card rounded-3xl p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-white">運動頻率紀錄</h3>
+                        <p id="freq-summary-text" class="text-[11px] text-slate-400 mt-0.5 tabular-nums">載入中...</p>
+                    </div>
+                    <!-- 週 / 月 檢視切換 -->
+                    <div class="p-0.5 rounded-xl bg-zinc-900 border border-white/10 grid grid-cols-2 gap-0.5 shrink-0">
+                        <button type="button" id="freq-mode-week" onclick="setFreqViewMode('week')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all bg-emerald-500 text-black">週檢視</button>
+                        <button type="button" id="freq-mode-month" onclick="setFreqViewMode('month')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all text-slate-400 hover:text-white">月檢視</button>
+                    </div>
                 </div>
-                <div id="weekly-chart" class="h-44 flex items-end justify-between gap-2 pt-4">
-                    <!-- 由 JS 渲染長條圖 -->
+
+                <!-- 前後時間區間切換列 -->
+                <div class="flex items-center justify-between gap-2 bg-zinc-900/80 border border-white/5 rounded-2xl px-2.5 py-1.5">
+                    <button type="button" onclick="shiftFreqPeriod(-1)" class="px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-xs font-bold text-slate-200 transition-all">
+                        ‹ 上一區間
+                    </button>
+                    <span id="freq-range-label" class="text-xs font-bold text-white tabular-nums">近 7 天</span>
+                    <button type="button" id="freq-next-btn" onclick="shiftFreqPeriod(1)" class="px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-xs font-bold text-slate-200 disabled:opacity-35 disabled:pointer-events-none transition-all">
+                        下一區間 ›
+                    </button>
+                </div>
+
+                <div id="weekly-chart" class="h-44 flex items-end justify-between gap-1.5 pt-3">
+                    <!-- 由 JS 渲染堆疊長條圖 -->
+                </div>
+
+                <!-- 該區間（或選中日期）的各部位比例與圖例 -->
+                <div id="freq-muscle-breakdown" class="pt-3 border-t border-white/10 space-y-2">
+                    <!-- 由 JS 渲染部位比例條與圖例標籤 -->
                 </div>
             </div>
         </div>
@@ -765,10 +809,10 @@
 
         // 5 大重訓部位分類與專屬代表色
         const MUSCLE_GROUPS = [
-            { id: '胸',     name: '胸',     hex: '#fb7185', solid: '#f43f5e', text: '#ffffff', bg: 'rgba(251, 113, 133, 0.14)', border: 'rgba(251, 113, 133, 0.38)' },
-            { id: '背',     name: '背',     hex: '#38bdf8', solid: '#0ea5e9', text: '#09090b', bg: 'rgba(56, 189, 248, 0.14)',  border: 'rgba(56, 189, 248, 0.38)' },
-            { id: '腿臀',   name: '腿臀',   hex: '#34d399', solid: '#10b981', text: '#09090b', bg: 'rgba(52, 211, 153, 0.14)',  border: 'rgba(52, 211, 153, 0.38)' },
-            { id: '肩',     name: '肩',     hex: '#fbbf24', solid: '#f59e0b', text: '#09090b', bg: 'rgba(251, 191, 36, 0.14)',  border: 'rgba(251, 191, 36, 0.38)' },
+            { id: '胸',      name: '胸',      hex: '#fb7185', solid: '#f43f5e', text: '#ffffff', bg: 'rgba(251, 113, 133, 0.14)', border: 'rgba(251, 113, 133, 0.38)' },
+            { id: '背',      name: '背',      hex: '#38bdf8', solid: '#0ea5e9', text: '#09090b', bg: 'rgba(56, 189, 248, 0.14)',  border: 'rgba(56, 189, 248, 0.38)' },
+            { id: '腿臀',    name: '腿臀',    hex: '#34d399', solid: '#10b981', text: '#09090b', bg: 'rgba(52, 211, 153, 0.14)',  border: 'rgba(52, 211, 153, 0.38)' },
+            { id: '肩',      name: '肩',      hex: '#fbbf24', solid: '#f59e0b', text: '#09090b', bg: 'rgba(251, 191, 36, 0.14)',  border: 'rgba(251, 191, 36, 0.38)' },
             { id: '手/核心', name: '手/核心', hex: '#a78bfa', solid: '#8b5cf6', text: '#ffffff', bg: 'rgba(167, 139, 250, 0.14)', border: 'rgba(167, 139, 250, 0.38)' }
         ];
 
@@ -811,6 +855,12 @@
         let trendSelectedExercise = ''; // 目前折線圖選取的重訓動作
         let trendPointsCache = [];     // 暫存折線圖節點供點擊查詢
         let trendSelectedIndex = -1;   // 目前高亮顯示的節點索引
+        let freqViewMode = 'week';     // 'week' | 'month'
+        let freqWeekOffset = 0;        // 0 = 近 7 天, -1 = 前 7 天...
+        let freqMonthOffset = 0;       // 0 = 本月, -1 = 上個月...
+        let freqSelectedDate = '';     // 頻率圖點選的特定日期（空字串代表顯示整區間）
+        let muscleRatioMetric = 'sets'; // 'sets' | 'volume'
+        let musclePeriodFilter = 'all'; // 'all' | 'month' | 'week'
 
         // 編輯歷史紀錄 Modal 狀態
         let editingWorkoutId = null;
@@ -1446,8 +1496,79 @@
             statsUserFilter = user;
             trendSelectedExercise = '';
             trendSelectedIndex = -1;
+            freqSelectedDate = '';
             renderUserSelectors();
             renderStats();
+        }
+
+        function setFreqViewMode(mode) {
+            freqViewMode = mode === 'month' ? 'month' : 'week';
+            freqSelectedDate = '';
+            const isWeek = freqViewMode === 'week';
+            document.getElementById('freq-mode-week').className = isWeek
+                ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all bg-emerald-500 text-black'
+                : 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all text-slate-400 hover:text-white';
+            document.getElementById('freq-mode-month').className = !isWeek
+                ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all bg-emerald-500 text-black'
+                : 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all text-slate-400 hover:text-white';
+
+            const targetWorkouts = statsUserFilter === 'all'
+                ? workouts
+                : workouts.filter(w => getWorkoutUser(w) === statsUserFilter);
+            renderWeeklyChart(targetWorkouts);
+        }
+
+        function shiftFreqPeriod(delta) {
+            freqSelectedDate = '';
+            if (freqViewMode === 'week') {
+                freqWeekOffset = Math.min(0, freqWeekOffset + delta);
+            } else {
+                freqMonthOffset = Math.min(0, freqMonthOffset + delta);
+            }
+            const targetWorkouts = statsUserFilter === 'all'
+                ? workouts
+                : workouts.filter(w => getWorkoutUser(w) === statsUserFilter);
+            renderWeeklyChart(targetWorkouts);
+        }
+
+        function selectFreqDay(dateStr) {
+            freqSelectedDate = (freqSelectedDate === dateStr) ? '' : dateStr;
+            const targetWorkouts = statsUserFilter === 'all'
+                ? workouts
+                : workouts.filter(w => getWorkoutUser(w) === statsUserFilter);
+            renderWeeklyChart(targetWorkouts);
+        }
+
+        function setMuscleRatioMetric(metric) {
+            muscleRatioMetric = metric === 'volume' ? 'volume' : 'sets';
+            const isSets = muscleRatioMetric === 'sets';
+            document.getElementById('muscle-metric-sets').className = isSets
+                ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all bg-emerald-500 text-black'
+                : 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all text-slate-400 hover:text-white';
+            document.getElementById('muscle-metric-volume').className = !isSets
+                ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all bg-emerald-500 text-black'
+                : 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all text-slate-400 hover:text-white';
+
+            const targetWorkouts = statsUserFilter === 'all'
+                ? workouts
+                : workouts.filter(w => getWorkoutUser(w) === statsUserFilter);
+            renderMuscleStats(targetWorkouts);
+        }
+
+        function setMusclePeriodFilter(period) {
+            musclePeriodFilter = ['all', 'month', 'week'].includes(period) ? period : 'all';
+            ['all', 'month', 'week'].forEach(p => {
+                const btn = document.getElementById(`muscle-period-${p}`);
+                if (!btn) return;
+                btn.className = p === musclePeriodFilter
+                    ? 'px-2.5 py-1 rounded-full text-[11px] font-bold transition-all bg-white text-black'
+                    : 'px-2.5 py-1 rounded-full text-[11px] font-bold transition-all bg-zinc-900 text-slate-400 hover:text-white';
+            });
+
+            const targetWorkouts = statsUserFilter === 'all'
+                ? workouts
+                : workouts.filter(w => getWorkoutUser(w) === statsUserFilter);
+            renderMuscleStats(targetWorkouts);
         }
 
         // ==================== 重量單位與製作者設定 ====================
@@ -2183,7 +2304,7 @@
             const altVol = Math.round(convertWeight(totalVol, settings.defaultUnit, altUnit));
             document.getElementById('stat-volume-convert-hint').textContent = `≈ ${altVol.toLocaleString()} ${altUnit}`;
 
-            // 4. 折線圖、各部位訓練分布與近 7 天頻率長條圖
+            // 4. 折線圖、各部位訓練分布與可往前拉的運動頻率圖
             renderTrendChart(targetWorkouts);
             renderMuscleStats(targetWorkouts);
             renderWeeklyChart(targetWorkouts);
@@ -2422,57 +2543,242 @@
 
         function renderWeeklyChart(targetWorkouts) {
             const container = document.getElementById('weekly-chart');
+            const rangeLabel = document.getElementById('freq-range-label');
+            const summaryText = document.getElementById('freq-summary-text');
+            const nextBtn = document.getElementById('freq-next-btn');
+            const breakdownEl = document.getElementById('freq-muscle-breakdown');
             if (!container) return;
-            const days = [];
-            const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
 
-            for (let i = 6; i >= 0; i--) {
-                const d = new Date();
-                d.setDate(d.getDate() - i);
-                const dateStr = getLocalDateString(d);
-                const count = targetWorkouts.filter(w => w.date === dateStr).length;
-                days.push({
-                    label: i === 0 ? '今' : weekdays[d.getDay()],
-                    count: count,
-                    isToday: i === 0
+            const todayStr = getLocalDateString();
+            const freqCategories = [
+                ...MUSCLE_GROUPS,
+                { id: '有氧', name: '有氧', hex: '#fb923c', solid: '#f97316', text: '#09090b', bg: 'rgba(251, 146, 60, 0.16)', border: 'rgba(251, 146, 60, 0.42)' }
+            ];
+            const getItemFreqCat = (w) => (w.type === 'cardio' ? '有氧' : getWorkoutCategory(w));
+
+            const buildDayData = (dateStr) => {
+                const dayItems = targetWorkouts.filter(w => w.date === dateStr);
+                const catCounts = {};
+                freqCategories.forEach(c => { catCounts[c.id] = 0; });
+                dayItems.forEach(w => {
+                    const cid = getItemFreqCat(w);
+                    catCounts[cid] = (catCounts[cid] || 0) + 1;
                 });
-            }
+                return { dateStr, items: dayItems, count: dayItems.length, catCounts };
+            };
 
-            const maxCount = Math.max(1, ...days.map(d => d.count));
-            const activeUserColor = statsUserFilter === 'all' ? null : getUserColor(statsUserFilter);
-
-            container.innerHTML = days.map(day => {
-                const heightPct = day.count > 0 ? Math.max(14, Math.round((day.count / maxCount) * 100)) : 6;
-                let barStyle = `height: ${heightPct}%;`;
-                let barClass = 'w-full rounded-t-xl transition-all duration-500 ';
-                if (day.count > 0) {
-                    if (activeUserColor) {
-                        barStyle += ` background-color: ${activeUserColor.hex}; opacity: ${day.isToday ? '1' : '0.68'};`;
-                    } else {
-                        barClass += day.isToday ? 'bg-gradient-to-t from-emerald-500 to-teal-300' : 'bg-emerald-500/70';
-                    }
-                } else {
-                    barClass += 'bg-zinc-800';
+            const buildStackedBarHTML = (day, heightPct, isMonthView) => {
+                if (day.count <= 0) {
+                    return `<div class="w-full ${isMonthView ? 'rounded-t bg-zinc-800/90' : 'rounded-t-xl bg-zinc-800'} transition-all duration-300" style="height: ${heightPct}%;"></div>`;
                 }
-                const labelStyle = day.isToday && activeUserColor ? `color: ${activeUserColor.hex};` : '';
-                const labelColor = day.isToday ? (activeUserColor ? 'font-bold' : 'text-emerald-400 font-bold') : 'text-slate-500';
-
+                const isSelected = freqSelectedDate === day.dateStr;
+                const dimClass = (freqSelectedDate && !isSelected) ? 'opacity-45' : '';
+                const ringClass = isSelected ? 'ring-2 ring-white ring-offset-1 ring-offset-zinc-950' : '';
+                const segments = freqCategories.map(cat => {
+                    const cCount = day.catCounts[cat.id] || 0;
+                    if (cCount <= 0) return '';
+                    const segPct = (cCount / day.count) * 100;
+                    return `<div style="height: ${segPct.toFixed(2)}%; background-color: ${cat.hex};"></div>`;
+                }).join('');
                 return `
-                    <div class="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
-                        <span class="text-[11px] font-semibold tabular-nums ${day.count > 0 ? 'text-slate-200' : 'text-zinc-600'}">${day.count}</span>
-                        <div class="w-full max-w-[28px] flex-1 flex items-end">
-                            <div class="${barClass}" style="${barStyle}"></div>
-                        </div>
-                        <span class="text-[11px] ${labelColor}" style="${labelStyle}">${day.label}</span>
+                    <div class="w-full ${isMonthView ? 'rounded-t' : 'rounded-t-xl'} overflow-hidden flex flex-col-reverse transition-all duration-300 ${dimClass} ${ringClass}" style="height: ${heightPct}%;">
+                        ${segments}
                     </div>
                 `;
-            }).join('');
+            };
+
+            let periodDays = [];
+
+            if (freqViewMode === 'week') {
+                if (nextBtn) nextBtn.disabled = freqWeekOffset >= 0;
+
+                const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+                const endBase = new Date();
+                endBase.setDate(endBase.getDate() + freqWeekOffset * 7);
+
+                let activeDays = 0;
+                let totalEntries = 0;
+
+                for (let i = 6; i >= 0; i--) {
+                    const d = new Date(endBase);
+                    d.setDate(endBase.getDate() - i);
+                    const dateStr = getLocalDateString(d);
+                    const dayInfo = buildDayData(dateStr);
+                    if (dayInfo.count > 0) activeDays++;
+                    totalEntries += dayInfo.count;
+
+                    const shortMD = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+                    periodDays.push({
+                        ...dayInfo,
+                        shortMD: shortMD,
+                        weekday: dateStr === todayStr ? '今' : weekdays[d.getDay()],
+                        isToday: dateStr === todayStr
+                    });
+                }
+
+                if (rangeLabel) {
+                    rangeLabel.textContent = freqWeekOffset === 0
+                        ? `近 7 天 (${periodDays[0].shortMD}–${periodDays[6].shortMD})`
+                        : `${periodDays[0].shortMD} – ${periodDays[6].shortMD}`;
+                }
+                if (summaryText) {
+                    summaryText.textContent = `運動 ${activeDays} 天 · 共 ${totalEntries} 筆（點擊長條看當日比例）`;
+                }
+
+                const maxCount = Math.max(1, ...periodDays.map(d => d.count));
+                container.className = 'h-44 flex items-end justify-between gap-2 pt-3';
+                container.innerHTML = periodDays.map(day => {
+                    const heightPct = day.count > 0 ? Math.max(14, Math.round((day.count / maxCount) * 100)) : 6;
+                    const isSelected = freqSelectedDate === day.dateStr;
+                    const labelColor = isSelected
+                        ? 'text-white font-extrabold'
+                        : (day.isToday ? 'text-emerald-400 font-bold' : 'text-slate-400');
+
+                    return `
+                        <button type="button" onclick="selectFreqDay('${day.dateStr}')" class="flex-1 flex flex-col items-center justify-end h-full gap-1 focus:outline-none">
+                            <span class="text-[11px] font-semibold tabular-nums ${day.count > 0 ? 'text-slate-200' : 'text-zinc-600'}">${day.count}</span>
+                            <div class="w-full max-w-[28px] flex-1 flex items-end">
+                                ${buildStackedBarHTML(day, heightPct, false)}
+                            </div>
+                            <span class="text-[10px] ${labelColor} leading-tight">${day.weekday}</span>
+                            <span class="text-[9px] text-slate-500 tabular-nums leading-none">${day.shortMD}</span>
+                        </button>
+                    `;
+                }).join('');
+            } else {
+                // 月檢視：顯示整月每日堆疊運動頻率
+                if (nextBtn) nextBtn.disabled = freqMonthOffset >= 0;
+
+                const now = new Date();
+                const targetMonthDate = new Date(now.getFullYear(), now.getMonth() + freqMonthOffset, 1);
+                const year = targetMonthDate.getFullYear();
+                const month = targetMonthDate.getMonth();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+                let activeDays = 0;
+                let totalEntries = 0;
+
+                for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+                    const d = new Date(year, month, dayNum);
+                    const dateStr = getLocalDateString(d);
+                    const dayInfo = buildDayData(dateStr);
+                    if (dayInfo.count > 0) activeDays++;
+                    totalEntries += dayInfo.count;
+                    periodDays.push({
+                        ...dayInfo,
+                        dayNum: dayNum,
+                        isToday: dateStr === todayStr
+                    });
+                }
+
+                if (rangeLabel) {
+                    rangeLabel.textContent = `${year} 年 ${month + 1} 月`;
+                }
+                if (summaryText) {
+                    summaryText.textContent = `本月運動 ${activeDays} 天 · 共 ${totalEntries} 筆（點擊長條看當日比例）`;
+                }
+
+                const maxCount = Math.max(1, ...periodDays.map(d => d.count));
+                container.className = 'h-44 flex items-end justify-between gap-[3px] pt-3';
+                container.innerHTML = periodDays.map(day => {
+                    const heightPct = day.count > 0 ? Math.max(16, Math.round((day.count / maxCount) * 100)) : 6;
+                    const showTick = day.dayNum === 1 || day.dayNum % 5 === 0 || day.dayNum === daysInMonth;
+                    return `
+                        <button type="button" onclick="selectFreqDay('${day.dateStr}')" title="${month + 1}/${day.dayNum}：${day.count} 筆" class="flex-1 flex flex-col items-center justify-end h-full gap-1 min-w-0 focus:outline-none">
+                            <div class="w-full flex-1 flex items-end">
+                                ${buildStackedBarHTML(day, heightPct, true)}
+                            </div>
+                            <span class="text-[9px] text-slate-500 tabular-nums leading-none h-2.5">${showTick ? day.dayNum : ''}</span>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            // 渲染該區間（或選中日期）的各部位比例橫條與圖例
+            if (breakdownEl) {
+                const matchedDay = freqSelectedDate ? periodDays.find(d => d.dateStr === freqSelectedDate && d.count > 0) : null;
+                const summaryItems = matchedDay
+                    ? matchedDay.items
+                    : periodDays.flatMap(d => d.items);
+
+                if (summaryItems.length === 0) {
+                    breakdownEl.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-1">此區間尚無運動紀錄</p>`;
+                    return;
+                }
+
+                const catTotals = {};
+                freqCategories.forEach(c => { catTotals[c.id] = 0; });
+                summaryItems.forEach(w => {
+                    const cid = getItemFreqCat(w);
+                    catTotals[cid] = (catTotals[cid] || 0) + 1;
+                });
+
+                const totalCount = summaryItems.length;
+                const activeCats = freqCategories
+                    .filter(c => catTotals[c.id] > 0)
+                    .sort((a, b) => catTotals[b.id] - catTotals[a.id]);
+
+                const titleHTML = matchedDay
+                    ? `<span class="text-[11px] font-bold text-white tabular-nums">📅 ${escapeHTML(matchedDay.dateStr)} 部位比例</span>`
+                    : `<span class="text-[11px] font-semibold text-slate-300">此區間部位比例</span>`;
+                const resetBtnHTML = matchedDay
+                    ? `<button type="button" onclick="selectFreqDay('')" class="px-2 py-0.5 rounded-full bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold text-emerald-400 transition-colors">顯示全區間</button>`
+                    : '';
+
+                const barSegmentsHTML = activeCats.map(c => {
+                    const pct = (catTotals[c.id] / totalCount) * 100;
+                    return `<div class="h-full first:rounded-l-full last:rounded-r-full transition-all duration-500" style="width: ${pct.toFixed(2)}%; background-color: ${c.hex};"></div>`;
+                }).join('');
+
+                const pillsHTML = activeCats.map(c => {
+                    const cnt = catTotals[c.id];
+                    const pct = Math.round((cnt / totalCount) * 100);
+                    return `
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border tabular-nums"
+                            style="background-color: ${c.bg}; color: ${c.hex}; border-color: ${c.border};">
+                            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: ${c.hex};"></span>
+                            <span>${c.name} ${pct}%</span>
+                            <span class="opacity-75 font-medium">(${cnt})</span>
+                        </span>
+                    `;
+                }).join('');
+
+                breakdownEl.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            ${titleHTML}
+                            ${resetBtnHTML}
+                        </div>
+                        <span class="text-[11px] text-slate-400 tabular-nums">共 ${totalCount} 筆</span>
+                    </div>
+                    <div class="h-2.5 w-full rounded-full bg-zinc-900 overflow-hidden flex gap-0.5 p-0.5 border border-white/5">
+                        ${barSegmentsHTML}
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 pt-0.5">
+                        ${pillsHTML}
+                    </div>
+                `;
+            }
         }
 
         function renderMuscleStats(targetWorkouts) {
             const listEl = document.getElementById('muscle-distribution-list');
             const badgeEl = document.getElementById('muscle-total-sets-badge');
+            const stackedBarEl = document.getElementById('muscle-stacked-bar');
             if (!listEl) return;
+
+            // 依時間範圍篩選
+            let periodWorkouts = targetWorkouts;
+            if (musclePeriodFilter === 'week') {
+                const weekAgo = new Date();
+                weekAgo.setDate(weekAgo.getDate() - 6);
+                const startStr = getLocalDateString(weekAgo);
+                periodWorkouts = targetWorkouts.filter(w => w.date >= startStr);
+            } else if (musclePeriodFilter === 'month') {
+                const now = new Date();
+                const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                periodWorkouts = targetWorkouts.filter(w => String(w.date || '').startsWith(monthPrefix));
+            }
 
             const statsMap = {};
             MUSCLE_GROUPS.forEach(g => {
@@ -2480,40 +2786,68 @@
             });
 
             let totalSets = 0;
-            targetWorkouts.forEach(w => {
+            let totalVolume = 0;
+            periodWorkouts.forEach(w => {
                 if (w.type !== 'strength') return;
                 const cat = getWorkoutCategory(w);
                 const sets = parseInt(w.sets, 10) || 1;
                 const reps = parseInt(w.reps, 10) || 0;
                 const wConv = convertWeight(w.weight, w.unit || 'kg', settings.defaultUnit);
+                const vol = wConv * reps * sets;
                 if (!statsMap[cat]) statsMap[cat] = { sets: 0, volume: 0 };
                 statsMap[cat].sets += sets;
-                statsMap[cat].volume += wConv * reps * sets;
+                statsMap[cat].volume += vol;
                 totalSets += sets;
+                totalVolume += vol;
             });
 
-            if (badgeEl) badgeEl.textContent = `共 ${totalSets} 組`;
+            if (badgeEl) {
+                badgeEl.textContent = muscleRatioMetric === 'sets'
+                    ? `共 ${totalSets} 組`
+                    : `共 ${Math.round(totalVolume).toLocaleString()} ${settings.defaultUnit}`;
+            }
 
-            if (totalSets === 0) {
-                listEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">尚無重訓紀錄</p>`;
+            const denominator = muscleRatioMetric === 'sets' ? totalSets : totalVolume;
+
+            if (denominator <= 0) {
+                if (stackedBarEl) stackedBarEl.innerHTML = '';
+                listEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">此區間尚無重訓紀錄</p>`;
                 return;
             }
 
-            const maxSets = Math.max(1, ...MUSCLE_GROUPS.map(g => statsMap[g.id].sets));
-            listEl.innerHTML = MUSCLE_GROUPS.map(g => {
+            // 渲染頂部綜合分段比例條
+            if (stackedBarEl) {
+                stackedBarEl.innerHTML = MUSCLE_GROUPS.map(g => {
+                    const val = muscleRatioMetric === 'sets' ? statsMap[g.id].sets : statsMap[g.id].volume;
+                    const exactPct = (val / denominator) * 100;
+                    if (exactPct <= 0) return '';
+                    return `<div class="h-full first:rounded-l-full last:rounded-r-full transition-all duration-500" style="width: ${exactPct.toFixed(2)}%; background-color: ${g.hex};" title="${g.name}：${Math.round(exactPct)}%"></div>`;
+                }).join('');
+            }
+
+            // 依比例由高到低排列各部位
+            const sortedGroups = [...MUSCLE_GROUPS].sort((a, b) => {
+                const va = muscleRatioMetric === 'sets' ? statsMap[a.id].sets : statsMap[a.id].volume;
+                const vb = muscleRatioMetric === 'sets' ? statsMap[b.id].sets : statsMap[b.id].volume;
+                return vb - va;
+            });
+
+            listEl.innerHTML = sortedGroups.map(g => {
                 const s = statsMap[g.id];
-                const pct = Math.round((s.sets / totalSets) * 100);
-                const barWidth = s.sets > 0 ? Math.max(6, Math.round((s.sets / maxSets) * 100)) : 0;
+                const val = muscleRatioMetric === 'sets' ? s.sets : s.volume;
+                const pct = Math.round((val / denominator) * 100);
+                const barWidth = val > 0 ? Math.max(4, pct) : 0;
                 const volStr = Math.round(s.volume).toLocaleString();
                 return `
                     <div class="space-y-1">
                         <div class="flex items-center justify-between text-xs">
-                            <div class="flex items-center gap-1.5 font-semibold text-slate-200">
-                                <span class="w-2 h-2 rounded-full" style="background-color: ${g.hex};"></span>
+                            <div class="flex items-center gap-2 font-semibold text-slate-200">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${g.hex};"></span>
                                 <span>${g.name}</span>
+                                <span class="px-1.5 py-0.5 rounded-md text-[11px] font-extrabold tabular-nums" style="background-color: ${g.bg}; color: ${g.hex};">${pct}%</span>
                             </div>
                             <div class="tabular-nums text-[11px] text-slate-400">
-                                <strong class="text-white">${s.sets} 組</strong> (${pct}%) · ${volStr} ${settings.defaultUnit}
+                                <strong class="text-white">${s.sets} 組</strong> · ${volStr} ${settings.defaultUnit}
                             </div>
                         </div>
                         <div class="h-2 w-full rounded-full bg-zinc-900 overflow-hidden">
